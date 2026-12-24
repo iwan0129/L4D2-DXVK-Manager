@@ -33,6 +33,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // The window first renders maximized (see OnSourceInitialized) before OnContentRendered
+        // restores the saved geometry; keeping it transparent until then hides that flash.
+        Opacity = 0;
+
         this.settings = settings;
 
         blazorWebView = new PatcherBlazorWebView
@@ -86,6 +90,7 @@ public partial class MainWindow : Window
             Left = saved.Left;
             Top = saved.Top;
             WindowState = saved.Maximized ? WindowState.Maximized : WindowState.Normal;
+            Opacity = 1;
             return;
         }
 
@@ -102,6 +107,7 @@ public partial class MainWindow : Window
         MonitorInfo monitorInfo = new() { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(monitor, ref monitorInfo))
         {
+            Opacity = 1;
             return;
         }
 
@@ -110,6 +116,7 @@ public partial class MainWindow : Window
         double height = Height * dpi.DpiScaleY;
         Left = (monitorInfo.Work.Left + (monitorInfo.Work.Right - monitorInfo.Work.Left - width) / 2) / dpi.DpiScaleX;
         Top = (monitorInfo.Work.Top + (monitorInfo.Work.Bottom - monitorInfo.Work.Top - height) / 2) / dpi.DpiScaleY;
+        Opacity = 1;
     }
 
     protected override void OnClosed(EventArgs e)
