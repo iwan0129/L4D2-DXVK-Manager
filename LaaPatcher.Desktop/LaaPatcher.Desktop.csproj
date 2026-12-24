@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>LaaPatcher.Desktop</AssemblyName>
-    <Version>1.0.1</Version>
+    <Version>1.0.0</Version>
     <RootNamespace>LaaPatcher.Desktop</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
