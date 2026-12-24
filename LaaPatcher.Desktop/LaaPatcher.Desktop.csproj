@@ -26,6 +26,20 @@
     <Compile Include="..\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <Target Name="BuildTypeScript"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Install-TypeScript.ps1&quot;"
+          Condition="!Exists('$(MSBuildProjectDirectory)\node_modules\typescript\bin\tsc')" />
+    <Exec Command="npm run build --prefix &quot;$(MSBuildProjectDirectory)&quot;"
+          Condition="Exists('$(MSBuildProjectDirectory)\node_modules\typescript\bin\tsc')" />
+    <ItemGroup>
+      <_TsOutput Include="wwwroot\*.js" />
+      <_TsOutput Include="wwwroot\*.js.map" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_TsOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
   <ItemGroup>
     <Content Remove="wwwroot\index.html" />
     <Content Include="wwwroot\index.html"
@@ -35,10 +49,16 @@
     <Content Include="wwwroot\app.css"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
-    <Content Remove="wwwroot\app.js" />
-    <Content Include="wwwroot\app.js"
+    <Content Remove="wwwroot\*.js" />
+    <Content Include="wwwroot\*.js"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
+    <Content Remove="wwwroot\*.js.map" />
+    <Content Include="wwwroot\*.js.map"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="package.json;package-lock.json;tsconfig.json"
+             CopyToPublishDirectory="Never" />
     <None Remove="Resources\LaaPatcher.ico" />
     <Resource Include="Resources\LaaPatcher.ico" />
   </ItemGroup>

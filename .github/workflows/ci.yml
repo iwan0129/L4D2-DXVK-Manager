@@ -30,11 +30,30 @@ jobs:
         with:
           dotnet-version: 11.x
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: LaaPatcher.Desktop/package-lock.json
+
+      - name: Install TypeScript dependencies
+        working-directory: LaaPatcher.Desktop
+        run: npm ci
+
+      - name: Build TypeScript assets
+        working-directory: LaaPatcher.Desktop
+        run: npm run build
+
       - name: Restore solution
         run: dotnet restore LaaPatcher.slnx
 
       - name: Build desktop app
         run: dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj --configuration Release --no-restore
+
+      - name: Run TypeScript tests
+        working-directory: LaaPatcher.Desktop
+        run: npm test
 
       - name: Run desktop tests
         run: dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj --configuration Release --no-restore --verbosity normal

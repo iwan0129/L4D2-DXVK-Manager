@@ -63,10 +63,14 @@ LaaPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 │   ├── PatchService.cs            # staging, launch script, launch, restore
 │   └── SettingsService.cs         # persisted PatcherSettings JSON
 ├── MainWindow.xaml(.cs)           # borderless chrome, bounds persistence
-├── wwwroot/                       # Blazor UI (index.html, app.css, app.js)
+├── Scripts/app.ts                 # TypeScript interop source
+├── package.json / tsconfig.json   # TypeScript build configuration
+├── Install-TypeScript.ps1         # bootstraps Node.js + npm dependencies
+├── wwwroot/                       # Blazor UI (index.html, app.css, compiled app.js)
 └── Resources/                     # LaaPatcher.ico, app.manifest
 
 LaaPatcher.Desktop.Tests/          # MSTest suite for the PE layer
+└── JavaScript/                    # node --test suite for the compiled interop
 ```
 
 Key project facts:
@@ -216,9 +220,15 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 ### 5.4 The Blazor UI (`wwwroot`)
 
 `index.html` loads `blazor.webview.js` and mounts the `Home` component at `#app`;
-`app.css` carries the dark theme (`--bg #101114`, accent `#9c87ff`, etc.);
-`app.js` is a placeholder for future JS interop. The UI is pure Blazor — all
-logic lives in the C# services.
+`app.css` carries the dark theme (`--bg #101114`, accent `#9c87ff`, etc.).
+
+`wwwroot/app.js` is a build artifact: it is compiled by `tsc` from
+`Scripts/app.ts` via the `BuildTypeScript` MSBuild target (which bootstraps
+Node.js through `Install-TypeScript.ps1` when `node_modules` is missing, then
+runs `npm run build`). `Scripts/app.ts` exposes the `window.laaPatcher` interop
+surface and is covered by `LaaPatcher.Desktop.Tests/JavaScript` (run with
+`npm test`). The UI is otherwise pure Blazor — all logic lives in the C#
+services.
 
 ---
 

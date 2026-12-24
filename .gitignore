@@ -13,6 +13,11 @@ artifacts/
 **/bin-test*/
 **/Properties/PublishProfiles/*.pubxml
 
+## TypeScript
+node_modules/
+**/wwwroot/*.js
+**/wwwroot/*.js.map
+
 ## OS
 Thumbs.db
 .DS_Store

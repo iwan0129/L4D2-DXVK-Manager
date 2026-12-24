@@ -111,8 +111,9 @@ LaaPatcher.slnx
 │   │   ├── PatchService.cs    # staging, launch script, launch, restore
 │   │   └── SettingsService.cs # persisted PatcherSettings
 │   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
+│   ├── Scripts/app.ts         # TypeScript interop source (compiled to wwwroot)
 │   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)
-└── LaaPatcher.Desktop.Tests/  # MSTest unit tests for the PE layer
+└── LaaPatcher.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
 ```
 
 Key design decisions:
@@ -146,10 +147,12 @@ Settings are stored in `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`:
 
 ```powershell
 dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj
+npm test --prefix LaaPatcher.Desktop   # TypeScript interop tests (node --test)
 ```
 
-Covers PE parsing (PE32 and PE32+ offsets), flag setting and idempotency,
-non-PE rejection, and the full apply → backup → restore cycle.
+The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and
+idempotency, non-PE rejection, and the full apply → backup → restore cycle.
+The npm suite runs `tsc` and then tests the compiled `wwwroot/app.js`.
 
 ## Codebase guide
 
