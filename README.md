@@ -1,9 +1,17 @@
 # L4D2 LAA Patcher
 
-A small Windows desktop app that patches **Left 4 Dead 2** with the
-`LargeAddressAware` (LAA) flag so the 32-bit engine can address more than 2 GB of
-memory — which is what keeps the game stable when many high-resolution mods are
-loaded.
+[![CI](https://github.com/iwan0129/L4D2-LaaPatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-LaaPatcher/actions/workflows/ci.yml)
+
+<p align="center">
+  <img src="LaaPatcher.Desktop/Resources/LaaPatcher.png" alt="L4D2 LAA Patcher logo" width="144">
+</p>
+
+<p align="center">
+  <strong>A LargeAddressAware patcher for Left 4 Dead 2</strong><br>
+  Patches the game's 32-bit binaries with the LAA flag so the engine can address
+  more than 2 GB of memory — which is what keeps the game stable when many
+  high-resolution mods are loaded.
+</p>
 
 The app never destroys the original game files: by default it patches a
 hard-linked staging tree inside the game folder and can also emit a
