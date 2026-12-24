@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.tag.outputs.name }}'
-          Compress-Archive -Path publish\* -DestinationPath "LaaPatcher-$version-win-x64.zip" -CompressionLevel Optimal
+          Compress-Archive -Path publish\* -DestinationPath "L4D2-LaaPatcher-$version-win-x64.zip" -CompressionLevel Optimal
 
       - name: Create GitHub release
         shell: pwsh
