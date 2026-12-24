@@ -9,12 +9,12 @@ const laaPatcher = {
   normalizeLaunchArguments,
 };
 
-interface LaaPatcherWindow extends Window {
+interface LAAPatcherWindow extends Window {
   laaPatcher?: typeof laaPatcher;
 }
 
 // Guarded so the module can also be imported by Node-based tests.
 if (typeof window !== "undefined") {
-  const target = window as LaaPatcherWindow;
+  const target = window as LAAPatcherWindow;
   target.laaPatcher = target.laaPatcher ?? laaPatcher;
 }

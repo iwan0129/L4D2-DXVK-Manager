@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace LaaPatcher.Desktop.Services;
+namespace LAAPatcher.Desktop.Services;
 
 public sealed record PatcherSettings
 {

@@ -1,12 +1,12 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using LaaPatcher.Core.Game;
-using LaaPatcher.Core.Pe;
+using LAAPatcher.Core.Game;
+using LAAPatcher.Core.Pe;
 
-namespace LaaPatcher.Desktop.Services;
+namespace LAAPatcher.Desktop.Services;
 
 /// <summary>
 /// Ties the PE patcher to the resolved game directory and owns the launch-script
@@ -53,8 +53,8 @@ public sealed class PatchService
 
         return L4D2Targets.GetTargetPaths(gameDirectory)
             .Select(path => File.Exists(StagedPath(gameDirectory, path))
-                ? Core.Pe.LaaPatcher.Inspect(StagedPath(gameDirectory, path))
-                : Core.Pe.LaaPatcher.Inspect(path))
+                ? Core.Pe.LAAPatcher.Inspect(StagedPath(gameDirectory, path))
+                : Core.Pe.LAAPatcher.Inspect(path))
             .ToArray();
     }
 
@@ -70,7 +70,7 @@ public sealed class PatchService
             return ApplyStaged(gameDirectory, path);
         }
 
-        PatchOutcome outcome = Core.Pe.LaaPatcher.Apply(path, settings.Current.KeepBackups);
+        PatchOutcome outcome = Core.Pe.LAAPatcher.Apply(path, settings.Current.KeepBackups);
         if (outcome.Changed)
         {
             // Keep the patched image next to the binary so the launch script can restore it
@@ -89,7 +89,7 @@ public sealed class PatchService
             return new PatchOutcome { Path = path, Changed = false, Message = "Staged copy is missing - build the patched tree first." };
         }
 
-        return Core.Pe.LaaPatcher.Apply(staged, settings.Current.KeepBackups);
+        return Core.Pe.LAAPatcher.Apply(staged, settings.Current.KeepBackups);
     }
 
     public static string StagingDirectory(string gameDirectory) => Path.Combine(gameDirectory, StagingFolderName);
@@ -125,7 +125,7 @@ public sealed class PatchService
             File.Copy(target, staged);
 
             // The staged tree is rebuilt on demand, so no per-file backups are kept inside it.
-            PatchOutcome outcome = Core.Pe.LaaPatcher.Apply(staged, keepBackup: false);
+            PatchOutcome outcome = Core.Pe.LAAPatcher.Apply(staged, keepBackup: false);
             if (outcome.Changed)
             {
                 patched++;
@@ -150,7 +150,7 @@ public sealed class PatchService
         foreach (string target in L4D2Targets.GetTargetPaths(gameDirectory))
         {
             string staged = StagedPath(gameDirectory, target);
-            if (!File.Exists(staged) || !Core.Pe.LaaPatcher.Inspect(staged).IsLargeAddressAware)
+            if (!File.Exists(staged) || !Core.Pe.LAAPatcher.Inspect(staged).IsLargeAddressAware)
             {
                 return false;
             }
@@ -205,7 +205,7 @@ public sealed class PatchService
             return new PatchOutcome { Path = path, Changed = false, Message = "No staged copy to remove." };
         }
 
-        PatchOutcome outcome = Core.Pe.LaaPatcher.Restore(path);
+        PatchOutcome outcome = Core.Pe.LAAPatcher.Restore(path);
         if (File.Exists(PatchedSuffix(path)))
         {
             File.Delete(PatchedSuffix(path));

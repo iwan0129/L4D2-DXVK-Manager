@@ -1,7 +1,7 @@
 using System.IO;
-using LaaPatcher.Core.Pe;
+using LAAPatcher.Core.Pe;
 
-namespace LaaPatcher.Core.Game;
+namespace LAAPatcher.Core.Game;
 
 /// <summary>
 /// Resolves the Left 4 Dead 2 install directory and the binaries that need the LAA flag.
@@ -42,5 +42,5 @@ public static class L4D2Targets
     ];
 
     public static IReadOnlyList<PeTargetStatus> Inspect(string gameDirectory) =>
-        GetTargetPaths(gameDirectory).Select(Core.Pe.LaaPatcher.Inspect).ToArray();
+        GetTargetPaths(gameDirectory).Select(Core.Pe.LAAPatcher.Inspect).ToArray();
 }

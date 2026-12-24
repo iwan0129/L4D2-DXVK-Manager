@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeLaunchArguments } from "../../LaaPatcher.Desktop/wwwroot/app.js";
+import { normalizeLaunchArguments } from "../../LAAPatcher.Desktop/wwwroot/app.js";
 
 test("normalizeLaunchArguments trims and collapses whitespace", () => {
   assert.equal(normalizeLaunchArguments("  -game   csgo \n "), "-game csgo");

@@ -1,9 +1,9 @@
 # L4D2 LAA Patcher
 
-[![CI](https://github.com/iwan0129/L4D2-LaaPatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-LaaPatcher/actions/workflows/ci.yml)
+[![CI](https://github.com/iwan0129/L4D2-LAAPatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-LAAPatcher/actions/workflows/ci.yml)
 
 <p align="center">
-  <img src="LaaPatcher.Desktop/Resources/LaaPatcher.png" alt="L4D2 LAA Patcher logo" width="144">
+  <img src="LAAPatcher.Desktop/Resources/LAAPatcher.png" alt="L4D2 LAA Patcher logo" width="144">
 </p>
 
 <p align="center">
@@ -73,20 +73,20 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 ## Build
 
 ```powershell
-dotnet restore LaaPatcher.slnx
-dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj --configuration Release
+dotnet restore LAAPatcher.slnx
+dotnet build LAAPatcher.Desktop/LAAPatcher.Desktop.csproj --configuration Release
 ```
 
 ## Run
 
 ```powershell
-dotnet run --project LaaPatcher.Desktop/LaaPatcher.Desktop.csproj
+dotnet run --project LAAPatcher.Desktop/LAAPatcher.Desktop.csproj
 ```
 
 ## Publish
 
 ```powershell
-dotnet publish LaaPatcher.Desktop/LaaPatcher.Desktop.csproj `
+dotnet publish LAAPatcher.Desktop/LAAPatcher.Desktop.csproj `
   --configuration Release --runtime win-x64 --self-contained true `
   --output publish
 ```
@@ -97,11 +97,11 @@ The app publishes as a single self-contained executable
 ## Architecture
 
 ```
-LaaPatcher.slnx
+LAAPatcher.slnx
 ├── Core/                      # patching logic, no WPF/Blazor dependencies
 │   ├── Pe/
 │   │   ├── PeImage.cs         # PE parsing + DllCharacteristics flag editing
-│   │   ├── LaaPatcher.cs      # Inspect / Apply / Restore with .laabak backups
+│   │   ├── LAAPatcher.cs      # Inspect / Apply / Restore with .laabak backups
 │   │   └── PeTargetStatus.cs  # per-binary state record
 │   ├── Game/
 │   │   ├── SteamLocator.cs    # registry + libraryfolders.vdf discovery
@@ -109,14 +109,14 @@ LaaPatcher.slnx
 │   │   └── GameTreeMirror.cs  # NTFS hard-link staging mirror
 │   └── Diagnostics/
 │       └── BoundedFileLogger.cs
-├── LaaPatcher.Desktop/        # WPF shell + Blazor WebView UI
+├── LAAPatcher.Desktop/        # WPF shell + Blazor WebView UI
 │   ├── Services/
 │   │   ├── PatchService.cs    # staging, launch script, launch, restore
 │   │   └── SettingsService.cs # persisted PatcherSettings
 │   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
 │   ├── Scripts/app.ts         # TypeScript interop source (compiled to wwwroot)
 │   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)
-└── LaaPatcher.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
+└── LAAPatcher.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
 ```
 
 Key design decisions:
@@ -149,8 +149,8 @@ Settings are stored in `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`:
 ## Testing
 
 ```powershell
-dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj
-npm test --prefix LaaPatcher.Desktop   # TypeScript interop tests (node --test)
+dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj
+npm test --prefix LAAPatcher.Desktop   # TypeScript interop tests (node --test)
 ```
 
 The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and

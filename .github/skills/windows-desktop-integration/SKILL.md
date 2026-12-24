@@ -7,15 +7,15 @@ description: Use when changing the WPF window chrome, Blazor WebView hosting, wi
 
 ## Where the logic lives
 
-- `LaaPatcher.Desktop/App.xaml.cs` — startup, per-user single-instance `Mutex`
-  (`LaaPatcher.<domain>.<user>`), DI registration (`AddWindowsFormsBlazorWebView`,
+- `LAAPatcher.Desktop/App.xaml.cs` — startup, per-user single-instance `Mutex`
+  (`LAAPatcher.<domain>.<user>`), DI registration (`AddWindowsFormsBlazorWebView`,
   `PatchService`, `SettingsService` singletons), and handled
   `DispatcherUnhandledException` that logs to `startup.log`.
-- `LaaPatcher.Desktop/MainWindow.xaml.cs` — borderless chrome, custom
+- `LAAPatcher.Desktop/MainWindow.xaml.cs` — borderless chrome, custom
   min/max/close buttons, bounds persistence, and the Win32 message hooks.
-- `LaaPatcher.Desktop/MainWindow.xaml` — the chrome layout and the
+- `LAAPatcher.Desktop/MainWindow.xaml` — the chrome layout and the
   `Width`/`Height` that `InitialWidthDips`/`InitialHeightDips` must match.
-- `LaaPatcher.Desktop/wwwroot/` — the Blazor UI mounted at `#app`.
+- `LAAPatcher.Desktop/wwwroot/` — the Blazor UI mounted at `#app`.
 
 ## Rules
 
@@ -37,5 +37,5 @@ description: Use when changing the WPF window chrome, Blazor WebView hosting, wi
 ## Tests
 
 The chrome is UI-bound and not unit-tested; verify by running
-`dotnet run --project LaaPatcher.Desktop/LaaPatcher.Desktop.csproj` and checking
+`dotnet run --project LAAPatcher.Desktop/LAAPatcher.Desktop.csproj` and checking
 resize, maximize, and restart-restore behaviour.

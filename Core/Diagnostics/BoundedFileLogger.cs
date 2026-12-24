@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace LaaPatcher.Core.Diagnostics;
+namespace LAAPatcher.Core.Diagnostics;
 
 /// <summary>
 /// Appends timestamped lines to a log file, trimming it when it grows past the limit so

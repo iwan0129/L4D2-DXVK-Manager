@@ -43,7 +43,7 @@ the game folder and `%LOCALAPPDATA%` are user-writable in the normal case.
 
 ## 2. Solution layout
 
-Solution file: `LaaPatcher.slnx`.
+Solution file: `LAAPatcher.slnx`.
 
 ```
 Core/                              # Shared, UI-free patching logic (no .csproj)
@@ -55,10 +55,10 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 │   └── GameTreeMirror.cs          # NTFS hard-link staging mirror
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
-    ├── LaaPatcher.cs              # Inspect / Apply / Restore, .laabak backups
+    ├── LAAPatcher.cs              # Inspect / Apply / Restore, .laabak backups
     └── PeTargetStatus.cs          # per-binary state record
 
-LaaPatcher.Desktop/                # WPF + Blazor WebView host application (WinExe)
+LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinExe)
 ├── Services/
 │   ├── PatchService.cs            # staging, launch script, launch, restore
 │   └── SettingsService.cs         # persisted PatcherSettings JSON
@@ -67,9 +67,9 @@ LaaPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 ├── package.json / tsconfig.json   # TypeScript build configuration
 ├── Install-TypeScript.ps1         # bootstraps Node.js + npm dependencies
 ├── wwwroot/                       # Blazor UI (index.html, app.css, compiled app.js)
-└── Resources/                     # LaaPatcher.ico, app.manifest
+└── Resources/                     # LAAPatcher.ico, app.manifest
 
-LaaPatcher.Desktop.Tests/          # MSTest suite for the PE layer
+LAAPatcher.Desktop.Tests/          # MSTest suite for the PE layer
 └── JavaScript/                    # node --test suite for the compiled interop
 ```
 
@@ -77,9 +77,9 @@ Key project facts:
 
 - **`Core`** has no project file — it is a folder of C# sources compiled directly
   into the desktop app (`<Compile Include="..\Core\**\*.cs" Link="Core\..." />` in
-  `LaaPatcher.Desktop.csproj`) and referenced by the test project the same way. It
+  `LAAPatcher.Desktop.csproj`) and referenced by the test project the same way. It
   depends on nothing but the BCL and `Microsoft.Win32` (registry).
-- **`LaaPatcher.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
+- **`LAAPatcher.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
   single self-contained `win-x64` executable, and exposes internals to the tests
   via `InternalsVisibleTo`.
 - **`Directory.Packages.props`** centralises package versions; **`NuGet.Config`**
@@ -103,7 +103,7 @@ Parses a PE image in memory and exposes the one field that matters:
   `false` when the flag is already set (idempotency), and produces the patched
   byte array without touching the file.
 
-### 3.2 `LaaPatcher.cs`
+### 3.2 `LAAPatcher.cs`
 
 File-level operations built on `PeImage`:
 
@@ -153,11 +153,11 @@ tree cost directory entries instead of gigabytes.
 
 ---
 
-## 5. The desktop application (`LaaPatcher.Desktop`)
+## 5. The desktop application (`LAAPatcher.Desktop`)
 
 ### 5.1 Startup & single instance (`App.xaml.cs`)
 
-- A per-user named `Mutex` (`LaaPatcher.<domain>.<user>`) enforces a single
+- A per-user named `Mutex` (`LAAPatcher.<domain>.<user>`) enforces a single
   instance; a second launch logs and exits.
 - Registers `AddWindowsFormsBlazorWebView`, then `PatchService` and
   `SettingsService` as singletons, loads settings, and shows `MainWindow`.
@@ -226,7 +226,7 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 `Scripts/app.ts` via the `BuildTypeScript` MSBuild target (which bootstraps
 Node.js through `Install-TypeScript.ps1` when `node_modules` is missing, then
 runs `npm run build`). `Scripts/app.ts` exposes the `window.laaPatcher` interop
-surface and is covered by `LaaPatcher.Desktop.Tests/JavaScript` (run with
+surface and is covered by `LAAPatcher.Desktop.Tests/JavaScript` (run with
 `npm test`). The UI is otherwise pure Blazor — all logic lives in the C#
 services.
 
@@ -269,10 +269,10 @@ services.
 ## 8. Build, run, test
 
 ```powershell
-dotnet restore LaaPatcher.slnx
-dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj --configuration Release
-dotnet run --project LaaPatcher.Desktop/LaaPatcher.Desktop.csproj
-dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj
+dotnet restore LAAPatcher.slnx
+dotnet build LAAPatcher.Desktop/LAAPatcher.Desktop.csproj --configuration Release
+dotnet run --project LAAPatcher.Desktop/LAAPatcher.Desktop.csproj
+dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
@@ -280,7 +280,7 @@ CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
 (`.github/workflows/release.yml`) publish a self-contained `win-x64` zip on `v*`
 tags.
 
-## 9. Testing (`LaaPatcher.Desktop.Tests`)
+## 9. Testing (`LAAPatcher.Desktop.Tests`)
 
 `PePatchTests.cs` builds synthetic 512-byte PE images and covers:
 

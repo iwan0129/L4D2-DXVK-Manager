@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test ../LaaPatcher.Desktop.Tests/JavaScript/*.mjs"
+    "test": "npm run build && node --test ../LAAPatcher.Desktop.Tests/JavaScript/*.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3"

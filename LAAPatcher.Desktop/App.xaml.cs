@@ -1,11 +1,11 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
-using LaaPatcher.Core.Diagnostics;
-using LaaPatcher.Desktop.Services;
+using LAAPatcher.Core.Diagnostics;
+using LAAPatcher.Desktop.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LaaPatcher.Desktop;
+namespace LAAPatcher.Desktop;
 
 public partial class App : System.Windows.Application
 {
@@ -16,7 +16,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
-        string mutexName = $"LaaPatcher.{Environment.UserDomainName}.{Environment.UserName}";
+        string mutexName = $"LAAPatcher.{Environment.UserDomainName}.{Environment.UserName}";
         _singleInstance = new Mutex(true, mutexName, out bool createdNew);
         if (!createdNew)
         {

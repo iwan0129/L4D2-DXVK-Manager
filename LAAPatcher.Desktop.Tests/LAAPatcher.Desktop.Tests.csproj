@@ -9,11 +9,11 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <UseVSTest>true</UseVSTest>
-    <RootNamespace>LaaPatcher.Desktop.Tests</RootNamespace>
+    <RootNamespace>LAAPatcher.Desktop.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\LaaPatcher.Desktop\LaaPatcher.Desktop.csproj" />
+    <ProjectReference Include="..\LAAPatcher.Desktop\LAAPatcher.Desktop.csproj" />
   </ItemGroup>
 
 </Project>

@@ -8,8 +8,8 @@ description: Use when exploring or changing L4D2 LAA Patcher's PE patching, game
 ## Project boundaries
 
 - `Core/` contains the PE layer, game discovery, staging mirror, and logging. It has no project file: its sources are compiled directly into the desktop app and the test project via `<Compile Include="..\Core\**\*.cs" />`. Keep it free of WPF and Blazor dependencies.
-- `LaaPatcher.Desktop/` hosts the WPF borderless window, the Blazor WebView UI, patch orchestration (`Services/PatchService.cs`), persisted settings (`Services/SettingsService.cs`), and the TypeScript interop sources under `Scripts/`.
-- `LaaPatcher.Desktop.Tests/` contains the MSTest PE suite and the `JavaScript/` node --test suite for the compiled interop.
+- `LAAPatcher.Desktop/` hosts the WPF borderless window, the Blazor WebView UI, patch orchestration (`Services/PatchService.cs`), persisted settings (`Services/SettingsService.cs`), and the TypeScript interop sources under `Scripts/`.
+- `LAAPatcher.Desktop.Tests/` contains the MSTest PE suite and the `JavaScript/` node --test suite for the compiled interop.
 - `README.md` is the user-facing feature/setup guide. `docs/CODEBASE.md` documents the code map and data flow; update them when behavior or architecture changes.
 
 ## Specialized skills
@@ -27,8 +27,8 @@ description: Use when exploring or changing L4D2 LAA Patcher's PE patching, game
 
 ## Build and verification
 
-- TypeScript assets live in `LaaPatcher.Desktop/Scripts/` and are compiled by the `BuildTypeScript` MSBuild target; `wwwroot/app.js` is a build artifact and must stay untracked.
-- Build with `dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj`.
-- Run the .NET suite with `dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj` and the interop suite with `npm test --prefix LaaPatcher.Desktop`.
+- TypeScript assets live in `LAAPatcher.Desktop/Scripts/` and are compiled by the `BuildTypeScript` MSBuild target; `wwwroot/app.js` is a build artifact and must stay untracked.
+- Build with `dotnet build LAAPatcher.Desktop/LAAPatcher.Desktop.csproj`.
+- Run the .NET suite with `dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj` and the interop suite with `npm test --prefix LAAPatcher.Desktop`.
 - Publish is single-file, self-contained `win-x64`; keep `IncludeAllContentForSelfExtract` — removing it breaks the published exe at startup.
-- CI (`.github/workflows/ci.yml`) runs npm ci/build/test plus the .NET build and tests; releases (`.github/workflows/release.yml`) are tag-driven (`v*`) and upload `L4D2-LaaPatcher-<version>-win-x64.zip`.
+- CI (`.github/workflows/ci.yml`) runs npm ci/build/test plus the .NET build and tests; releases (`.github/workflows/release.yml`) are tag-driven (`v*`) and upload `L4D2-LAAPatcher-<version>-win-x64.zip`.

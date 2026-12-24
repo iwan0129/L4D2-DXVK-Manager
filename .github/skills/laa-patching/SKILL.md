@@ -12,7 +12,7 @@ description: Use when changing the PE patching logic, the LargeAddressAware flag
   `+70` for PE32 (`0x010B`), `+68` for PE32+ (`0x020B`). The flag constant is
   `LargeAddressAwareFlag = 0x0020`; 32-bit detection compares the machine field
   against `MachineI386 = 0x014C`.
-- `Core/Pe/LaaPatcher.cs` — file-level `Inspect` / `Apply` / `Restore`.
+- `Core/Pe/LAAPatcher.cs` — file-level `Inspect` / `Apply` / `Restore`.
   `BackupSuffix` is `.laabak`; `Apply` keeps a backup only when `keepBackup` is
   true and reports `Changed = false` with "Already patched." when the flag is set.
 - `Core/Pe/PeTargetStatus.cs` — the per-binary state record; `ShortState` and
@@ -36,8 +36,8 @@ description: Use when changing the PE patching logic, the LargeAddressAware flag
 
 ## Tests
 
-`LaaPatcher.Desktop.Tests/PePatchTests.cs` builds synthetic 512-byte PE images.
+`LAAPatcher.Desktop.Tests/PePatchTests.cs` builds synthetic 512-byte PE images.
 Cover PE32 and PE32+ offsets, flag setting, idempotency, non-PE rejection, and the
 apply → backup → restore cycle. Run
-`dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj` after any
+`dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj` after any
 change to `Core/Pe`.

@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace LaaPatcher.Core.Pe;
+namespace LAAPatcher.Core.Pe;
 
 /// <summary>Outcome of applying or reverting the patch on a single file.</summary>
 public sealed record PatchOutcome
@@ -18,7 +18,7 @@ public sealed record PatchOutcome
 /// Applies and reverts the LargeAddressAware flag on disk, keeping a backup of the
 /// original image next to each patched file so Steam's verify can be undone locally.
 /// </summary>
-public static class LaaPatcher
+public static class LAAPatcher
 {
     public const string BackupSuffix = ".laabak";
 

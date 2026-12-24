@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
-          cache-dependency-path: LaaPatcher.Desktop/package-lock.json
+          cache-dependency-path: LAAPatcher.Desktop/package-lock.json
 
       - name: Resolve release tag
         id: tag
@@ -48,7 +48,7 @@ jobs:
 
       - name: Publish
         run: >
-          dotnet publish LaaPatcher.Desktop/LaaPatcher.Desktop.csproj
+          dotnet publish LAAPatcher.Desktop/LAAPatcher.Desktop.csproj
           --configuration Release
           --runtime win-x64
           --self-contained true
@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.tag.outputs.name }}'
-          Compress-Archive -Path publish\* -DestinationPath "L4D2-LaaPatcher-$version-win-x64.zip" -CompressionLevel Optimal
+          Compress-Archive -Path publish\* -DestinationPath "L4D2-LAAPatcher-$version-win-x64.zip" -CompressionLevel Optimal
 
       - name: Create GitHub release
         shell: pwsh
@@ -66,5 +66,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $version = '${{ steps.tag.outputs.name }}'
-          $zip = "LaaPatcher-$version-win-x64.zip"
+          $zip = "LAAPatcher-$version-win-x64.zip"
           gh release create $version $zip --title "L4D2 LAA Patcher $version" --generate-notes

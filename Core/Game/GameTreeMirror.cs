@@ -1,6 +1,6 @@
-﻿using System.IO;
+using System.IO;
 
-namespace LaaPatcher.Core.Game;
+namespace LAAPatcher.Core.Game;
 
 /// <summary>
 /// Mirrors the game directory into a staging folder using NTFS hard links, so the staged

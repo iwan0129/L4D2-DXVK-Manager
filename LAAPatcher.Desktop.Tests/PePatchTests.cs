@@ -1,9 +1,9 @@
-﻿using System.IO;
-using LaaPatcher.Core.Pe;
+using System.IO;
+using LAAPatcher.Core.Pe;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Patcher = LaaPatcher.Core.Pe.LaaPatcher;
+using Patcher = LAAPatcher.Core.Pe.LAAPatcher;
 
-namespace LaaPatcher.Desktop.Tests;
+namespace LAAPatcher.Desktop.Tests;
 
 [TestClass]
 public class PePatchTests

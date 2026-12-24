@@ -1,15 +1,15 @@
-﻿using System.IO;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using LaaPatcher.Desktop.Components;
-using LaaPatcher.Desktop.Services;
+using LAAPatcher.Desktop.Components;
+using LAAPatcher.Desktop.Services;
 using Microsoft.AspNetCore.Components.WebView.WindowsForms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 
-namespace LaaPatcher.Desktop;
+namespace LAAPatcher.Desktop;
 
 /// <summary>Hosts the Blazor interface inside the borderless WPF chrome.</summary>
 public partial class MainWindow : Window

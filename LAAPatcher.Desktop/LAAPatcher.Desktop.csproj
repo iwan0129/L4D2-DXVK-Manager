@@ -7,19 +7,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName>LaaPatcher.Desktop</AssemblyName>
+    <AssemblyName>LAAPatcher.Desktop</AssemblyName>
     <Version>1.0.0</Version>
-    <RootNamespace>LaaPatcher.Desktop</RootNamespace>
+    <RootNamespace>LAAPatcher.Desktop</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-    <ApplicationIcon>Resources\LaaPatcher.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\LAAPatcher.ico</ApplicationIcon>
     <ApplicationManifest>Resources\app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.WindowsForms" />
-    <InternalsVisibleTo Include="LaaPatcher.Desktop.Tests" />
+    <InternalsVisibleTo Include="LAAPatcher.Desktop.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -59,8 +59,8 @@
              CopyToPublishDirectory="PreserveNewest" />
     <Content Update="package.json;package-lock.json;tsconfig.json"
              CopyToPublishDirectory="Never" />
-    <None Remove="Resources\LaaPatcher.ico" />
-    <Resource Include="Resources\LaaPatcher.ico" />
+    <None Remove="Resources\LAAPatcher.ico" />
+    <Resource Include="Resources\LAAPatcher.ico" />
   </ItemGroup>
 
 </Project>
