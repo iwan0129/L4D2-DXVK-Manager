@@ -48,7 +48,7 @@ Solution file: `LaaPatcher.slnx`.
 ```
 Core/                              # Shared, UI-free patching logic (no .csproj)
 ├── Diagnostics/
-│   └── BoundedFileLogger.cs       # 512 KB-capped append-only log
+│   └── BoundedFileLogger.cs       # 10 MB-capped append-only log
 ├── Game/
 │   ├── SteamLocator.cs            # registry + libraryfolders.vdf discovery
 │   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
@@ -261,7 +261,7 @@ services.
 - **Idempotent patching** — `TrySetLargeAddressAware` refuses to rewrite an
   already-flagged image, and `Apply` reports "Already patched." instead of
   failing.
-- **Bounded log** — the startup log trims itself past 512 KB rather than growing
+- **Bounded log** — the startup log trims itself past 10 MB rather than growing
   unbounded.
 
 ---

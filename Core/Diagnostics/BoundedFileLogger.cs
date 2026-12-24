@@ -8,7 +8,7 @@ namespace LaaPatcher.Core.Diagnostics;
 /// </summary>
 public static class BoundedFileLogger
 {
-    private const long MaxBytes = 512 * 1024;
+    private const long MaxBytes = 10 * 1024 * 1024;
 
     public static void Append(string path, string message)
     {

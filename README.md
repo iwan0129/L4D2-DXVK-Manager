@@ -57,7 +57,7 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 - **Settings persistence** — game override, backups, launch script name,
   launch arguments, replace-originals mode and window geometry are stored in
   `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`.
-- **Bounded logging** — a 512 KB-capped log file in the data directory, trimmed
+- **Bounded logging** — a 10 MB-capped log file in the data directory, trimmed
   instead of growing unbounded.
 
 ## Requirements
