@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish (for example v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      NuGetPackageSourceCredentials_github: Username=iwan0129;Password=${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.x
+
+      - name: Resolve release tag
+        id: tag
+        shell: pwsh
+        run: |
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            "name=${{ github.ref_name }}" >> $env:GITHUB_OUTPUT
+          } else {
+            "name=${{ inputs.tag }}" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Publish
+        run: >
+          dotnet publish LaaPatcher.Desktop/LaaPatcher.Desktop.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --output publish
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = '${{ steps.tag.outputs.name }}'
+          Compress-Archive -Path publish\* -DestinationPath "LaaPatcher-$version-win-x64.zip" -CompressionLevel Optimal
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = '${{ steps.tag.outputs.name }}'
+          $zip = "LaaPatcher-$version-win-x64.zip"
+          gh release create $version $zip --title "L4D2 LAA Patcher $version" --generate-notes

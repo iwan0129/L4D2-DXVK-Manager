@@ -1,0 +1,191 @@
+﻿@using System.IO
+@inject PatchService Patches
+@inject IJSRuntime Js
+
+<h2>Game binaries</h2>
+
+@if (gameDirectory is null)
+{
+    <p class="muted">
+        Left 4 Dead 2 was not found. Set the install folder on the "Steam launch option" tab,
+        then press Refresh.
+    </p>
+}
+else
+{
+    <p class="muted">@gameDirectory</p>
+
+    @foreach (PeTargetStatus target in statuses)
+    {
+        <div class="target">
+            <div>
+                <div class="path">@target.Path</div>
+                <div class="muted">
+                    @(target.Exists
+                        ? $"DllCharacteristics 0x{target.DllCharacteristics:X4} at 0x{target.DllCharacteristicsOffset:X} Â· {target.FileSize / 1024.0 / 1024.0:F1} MB"
+                        : target.Error ?? "missing")
+                </div>
+            </div>
+            <span class="badge @(target.ShortState == "patched" ? "ok" : target.ShortState == "unpatched" ? "warn" : null)">
+                @target.ShortState
+            </span>
+            <button class="btn" disabled="@(busy || !target.Patchable)"
+                    @onclick="() => PatchOne(target.Path)">
+                Apply LAA
+            </button>
+        </div>
+    }
+
+    <div class="row" style="margin-top:12px">
+        <button class="btn primary" disabled="@(busy || statuses.All(s => !s.Patchable))"
+                @onclick="PatchAll">Apply to all</button>
+        <button class="btn" disabled="@busy" @onclick="Refresh">Refresh</button>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+        <h2>Launch</h2>
+        <p class="muted">
+            @(staged
+                ? $"Patched copies are ready in {PatchService.StagingFolderName}. The original game files are untouched."
+                : "Build the patched tree to run the game from patched copies without replacing the originals.")
+        </p>
+        <div class="row">
+            <button class="btn primary" disabled="@busy" @onclick="Launch">Launch patched</button>
+            <button class="btn" disabled="@busy" @onclick="Rebuild">@(staged ? "Rebuild patched tree" : "Build patched tree")</button>
+        </div>
+        <label class="row" style="margin-top:10px">
+            <input type="checkbox" checked="@replaceOriginals"
+                   disabled="@busy"
+                   @onchange="e => SetReplaceOriginals(e.Value is true)" />
+            Replace the original binaries instead of using the patched tree
+        </label>
+        <div class="muted" style="margin-top:6px">
+            Arguments: <code>@launchArguments</code>
+        </div>
+    </div>
+}
+
+@if (log.Length > 0)
+{
+    <div class="card" style="margin-top:14px">
+        <h2>Log</h2>
+        <div class="log">@log</div>
+    </div>
+}
+
+@code {
+    private string? gameDirectory;
+    private IReadOnlyList<PeTargetStatus> statuses = Array.Empty<PeTargetStatus>();
+    private string log = string.Empty;
+    private bool busy;
+    private bool staged;
+    private bool replaceOriginals;
+    private string launchArguments = string.Empty;
+
+    protected override void OnInitialized() => Refresh();
+
+    private void Refresh()
+    {
+        gameDirectory = Patches.ResolveGameDirectory();
+        statuses = gameDirectory is null ? Array.Empty<PeTargetStatus>() : Patches.Inspect(gameDirectory);
+        staged = gameDirectory is not null && PatchService.StagingIsCurrent(gameDirectory);
+        replaceOriginals = Patches.ReplaceOriginals;
+        launchArguments = Patches.LaunchArguments;
+    }
+
+    private void SetReplaceOriginals(bool value)
+    {
+        Patches.SetReplaceOriginals(value);
+        Refresh();
+    }
+
+    private void Rebuild()
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            StagingResult result = Patches.BuildStaging(gameDirectory);
+            AppendMessage($"Staged tree: {result.Patched} binar{(result.Patched == 1 ? "y" : "ies")} patched in {result.Directory}.");
+            foreach (string problem in result.Problems)
+            {
+                AppendMessage(problem);
+            }
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void Launch()
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            LaunchResult result = Patches.LaunchPatched(gameDirectory);
+            AppendMessage(result.Message);
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void PatchOne(string path)
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            Append(Patches.Apply(gameDirectory, path));
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void PatchAll()
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            foreach (PeTargetStatus target in statuses.Where(s => s.Patchable))
+            {
+                Append(Patches.Apply(gameDirectory, target.Path));
+            }
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void AppendMessage(string message) => log += $"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}";
+
+    private void Append(PatchOutcome outcome) =>
+        log += $"{DateTime.Now:HH:mm:ss} {Path.GetFileName(outcome.Path)}: {outcome.Message}{Environment.NewLine}";
+}

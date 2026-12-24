@@ -1,0 +1,21 @@
+@page "/"
+
+<div class="tabs">
+    <button class="tab @(tab == 0 ? "active" : null)" @onclick="() => tab = 0">Patch</button>
+    <button class="tab @(tab == 1 ? "active" : null)" @onclick="() => tab = 1">Steam launch option</button>
+</div>
+
+<div class="tab-body">
+    @if (tab == 0)
+    {
+        <PatchTab />
+    }
+    else
+    {
+        <LaunchOptionTab />
+    }
+</div>
+
+@code {
+    private int tab;
+}

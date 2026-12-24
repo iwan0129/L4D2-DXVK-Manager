@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LaaPatcher.Desktop/LaaPatcher.Desktop.csproj" />
+  <Project Path="LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj" />
+</Solution>

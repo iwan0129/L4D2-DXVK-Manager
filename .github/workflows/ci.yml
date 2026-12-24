@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: .NET build and tests
+    runs-on: windows-latest
+    env:
+      NuGetPackageSourceCredentials_github: Username=iwan0129;Password=${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.x
+
+      - name: Restore solution
+        run: dotnet restore LaaPatcher.slnx
+
+      - name: Build desktop app
+        run: dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj --configuration Release --no-restore
+
+      - name: Run desktop tests
+        run: dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj --configuration Release --no-restore --verbosity normal
+
+      - name: Check vulnerable NuGet packages
+        run: dotnet list LaaPatcher.Desktop/LaaPatcher.Desktop.csproj package --vulnerable --include-transitive

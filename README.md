@@ -1,0 +1,156 @@
+# L4D2 LAA Patcher
+
+A small Windows desktop app that patches **Left 4 Dead 2** with the
+`LargeAddressAware` (LAA) flag so the 32-bit engine can address more than 2 GB of
+memory — which is what keeps the game stable when many high-resolution mods are
+loaded.
+
+The app never destroys the original game files: by default it patches a
+hard-linked staging tree inside the game folder and can also emit a
+Steam launch option that re-applies the patch on every launch, so Steam's
+"verify integrity of game files" cannot undo it.
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Build](#build)
+- [Run](#run)
+- [Publish](#publish)
+- [Architecture](#architecture)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Codebase guide](#codebase-guide)
+
+## Features
+
+- **Game auto-discovery** — finds the Steam install via the registry
+  (`HKLM\SOFTWARE\WOW6432Node\Valve\Steam` and the `CurrentUser` keys), then walks
+  every library folder from `config\libraryfolders.vdf` looking for
+  `steamapps\common\Left 4 Dead 2`. A manual directory override is available.
+- **PE inspection** — reports each target binary as `patched`, `unpatched`,
+  `missing`, `not 32-bit` or `unreadable`, with the current `DllCharacteristics`
+  value and the offset it was read from.
+- **LAA patching** — sets the `IMAGE_DLLCHARACTERISTICS_LARGE_ADDRESS_AWARE`
+  (`0x0020`) flag in the optional header of `left4dead2.exe` and `bin\engine.dll`.
+  Patching is idempotent; already-patched binaries are reported, not re-written.
+- **Backups** — every in-place patch keeps a `.laabak` copy of the original
+  binary (configurable), and restore simply copies it back.
+- **Staging tree** — with `ReplaceOriginals` off (the default), the app builds
+  `<game>\.laapatched` as an NTFS hard-link mirror of the whole game folder and
+  writes the patched binaries into it. Several gigabytes cost directory entries,
+  not disk space, and the originals are never touched.
+- **Launch script workaround** — generates `l4d2_laa.bat` in the game folder,
+  which copies the patched images (`.laapatched` suffix) back over the game
+  files before launching, plus the ready-made Steam launch option
+  `"<game>\l4d2_laa.bat" %command%`.
+- **Direct launch** — can start the staged executable itself with configurable
+  launch arguments (default `-noms -steam`).
+- **Settings persistence** — game override, backups, launch script name,
+  launch arguments, replace-originals mode and window geometry are stored in
+  `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`.
+- **Bounded logging** — a 512 KB-capped log file in the data directory, trimmed
+  instead of growing unbounded.
+
+## Requirements
+
+- Windows 10 (17763+) x64
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) for building
+- WebView2 Runtime (preinstalled on Windows 11 and current Windows 10)
+- Left 4 Dead 2 (Steam AppID 550)
+
+## Build
+
+```powershell
+dotnet restore LaaPatcher.slnx
+dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj --configuration Release
+```
+
+## Run
+
+```powershell
+dotnet run --project LaaPatcher.Desktop/LaaPatcher.Desktop.csproj
+```
+
+## Publish
+
+```powershell
+dotnet publish LaaPatcher.Desktop/LaaPatcher.Desktop.csproj `
+  --configuration Release --runtime win-x64 --self-contained true `
+  --output publish
+```
+
+The app publishes as a single self-contained executable
+(`PublishSingleFile`, `IncludeAllContentForSelfExtract`).
+
+## Architecture
+
+```
+LaaPatcher.slnx
+├── Core/                      # patching logic, no WPF/Blazor dependencies
+│   ├── Pe/
+│   │   ├── PeImage.cs         # PE parsing + DllCharacteristics flag editing
+│   │   ├── LaaPatcher.cs      # Inspect / Apply / Restore with .laabak backups
+│   │   └── PeTargetStatus.cs  # per-binary state record
+│   ├── Game/
+│   │   ├── SteamLocator.cs    # registry + libraryfolders.vdf discovery
+│   │   ├── L4D2Targets.cs     # AppID 550, target binary list
+│   │   └── GameTreeMirror.cs  # NTFS hard-link staging mirror
+│   └── Diagnostics/
+│       └── BoundedFileLogger.cs
+├── LaaPatcher.Desktop/        # WPF shell + Blazor WebView UI
+│   ├── Services/
+│   │   ├── PatchService.cs    # staging, launch script, launch, restore
+│   │   └── SettingsService.cs # persisted PatcherSettings
+│   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
+│   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)
+└── LaaPatcher.Desktop.Tests/  # MSTest unit tests for the PE layer
+```
+
+Key design decisions:
+
+- **`Core` is UI-free.** All patching, discovery and mirroring live in plain
+  classes compiled into both the app and the test project, so the PE logic is
+  testable without WPF.
+- **Staging over in-place patching.** The default mode leaves the game folder's
+  real binaries untouched; the patched images live in `.laapatched`.
+- **Hard links, not copies.** `GameTreeMirror.Build` recreates the staging tree
+  as hard links, so rebuilds are cheap and the game's multi-GB content is not
+  duplicated.
+- **Launch script for Steam verify.** Because "verify integrity" restores the
+  depot's original binaries, the generated `l4d2_laa.bat` re-copies the patched
+  images before every launch via the `%command%` launch option.
+
+## Configuration
+
+Settings are stored in `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `GameDirectoryOverride` | auto-detected | Manual game folder, wins over discovery |
+| `KeepBackups` | `true` | Keep `.laabak` copies on in-place patches |
+| `LaunchScriptName` | `l4d2_laa.bat` | Generated launch script name |
+| `ReplaceOriginals` | `false` | Patch in place instead of staging |
+| `LaunchArguments` | `-noms -steam` | Arguments for direct launches |
+| `Bounds` | — | Last window geometry (DIPs) |
+
+## Testing
+
+```powershell
+dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj
+```
+
+Covers PE parsing (PE32 and PE32+ offsets), flag setting and idempotency,
+non-PE rejection, and the full apply → backup → restore cycle.
+
+## Codebase guide
+
+See [docs/CODEBASE.md](docs/CODEBASE.md) for a file-by-file walkthrough.
+
+## CI and releases
+
+- `.github/workflows/ci.yml` — restore, build, test and vulnerability check on
+  every push to `main` and every pull request.
+- `.github/workflows/release.yml` — on a `v*` tag (or manual dispatch) publishes
+  a self-contained `win-x64` zip and creates a GitHub release.
+- `.github/skills/` — agent skills describing the project's conventions.

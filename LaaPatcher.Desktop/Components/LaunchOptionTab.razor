@@ -1,0 +1,43 @@
+@inject PatchService Patches
+@inject SettingsService Settings
+
+<h2>Steam launch option</h2>
+
+<p class="muted">
+    Steam's "verify integrity of game files" restores the original binaries, which drops the
+    LargeAddressAware flag. Add the script below as a launch option and the patch is re-applied
+    on every start.
+</p>
+
+<div class="card">
+    <h2>Install folder</h2>
+    <div class="row">
+        <input type="text" value="@Settings.Current.GameDirectoryOverride"
+               @oninput="e => Settings.SetGameDirectory(e.Value?.ToString())" />
+        <button class="btn" @onclick="WriteScript">Write launch script</button>
+    </div>
+</div>
+
+@if (gameDirectory is not null)
+{
+    <div class="card">
+        <h2>Launch option</h2>
+        <code class="launch">@Patches.BuildLaunchOption(gameDirectory)</code>
+        <p class="muted">
+            Steam → Left 4 Dead 2 → Properties → General → Launch Options.
+        </p>
+    </div>
+}
+
+@code {
+    private string? gameDirectory => Patches.ResolveGameDirectory();
+
+    private void WriteScript()
+    {
+        string? directory = gameDirectory;
+        if (directory is not null)
+        {
+            Patches.WriteLaunchScript(directory);
+        }
+    }
+}

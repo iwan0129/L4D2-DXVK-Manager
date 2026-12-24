@@ -1,0 +1,282 @@
+# L4D2 LAA Patcher — Codebase Documentation
+
+Reference documentation for the L4D2 LAA Patcher codebase: what each project does, how
+the patching pipeline flows, and how the desktop application is wired together.
+
+> The user-facing feature documentation lives in [README.md](../README.md); this document
+> focuses on the internal structure and design.
+
+---
+
+## Contents
+
+- [1. Overview](#1-overview)
+- [2. Solution layout](#2-solution-layout)
+- [3. The PE patching layer](#3-the-pe-patching-layer-corepe)
+- [4. Game discovery and staging](#4-game-discovery-and-staging-coregame)
+- [5. The desktop application](#5-the-desktop-application-laapatcherdesktop)
+  - [5.1 Startup & single instance](#51-startup--single-instance-appxamlcs)
+  - [5.2 The window chrome](#52-the-window-chrome-mainwindowxamlcs)
+  - [5.3 Services](#53-services-services)
+  - [5.4 The Blazor UI](#54-the-blazor-ui-wwwroot)
+- [6. End-to-end patch flow](#6-end-to-end-patch-flow)
+- [7. Notable design decisions](#7-notable-design-decisions)
+- [8. Build, run, test](#8-build-run-test)
+- [9. Testing](#9-testing-laapatcherdesktop-tests)
+
+## 1. Overview
+
+L4D2 LAA Patcher is a single-surface Windows desktop app: a WPF window hosting a
+Blazor WebView UI that patches Left 4 Dead 2's 32-bit binaries with the
+`LargeAddressAware` flag.
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| **UI** | WPF window + **Blazor WebView for WinForms** | Inspect targets, patch/restore, build staging tree, write launch script, launch the game |
+| **Services** | Plain C# singletons | Bind the PE layer to the resolved game directory; persist settings |
+| **Core** | UI-free C# classes | PE parsing/patching, Steam discovery, hard-link mirroring, logging |
+
+The app runs `asInvoker` (see `Resources\app.manifest`) and does not need elevation:
+the game folder and `%LOCALAPPDATA%` are user-writable in the normal case.
+
+---
+
+## 2. Solution layout
+
+Solution file: `LaaPatcher.slnx`.
+
+```
+Core/                              # Shared, UI-free patching logic (no .csproj)
+├── Diagnostics/
+│   └── BoundedFileLogger.cs       # 512 KB-capped append-only log
+├── Game/
+│   ├── SteamLocator.cs            # registry + libraryfolders.vdf discovery
+│   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
+│   └── GameTreeMirror.cs          # NTFS hard-link staging mirror
+└── Pe/
+    ├── PeImage.cs                 # PE parse + DllCharacteristics editing
+    ├── LaaPatcher.cs              # Inspect / Apply / Restore, .laabak backups
+    └── PeTargetStatus.cs          # per-binary state record
+
+LaaPatcher.Desktop/                # WPF + Blazor WebView host application (WinExe)
+├── Services/
+│   ├── PatchService.cs            # staging, launch script, launch, restore
+│   └── SettingsService.cs         # persisted PatcherSettings JSON
+├── MainWindow.xaml(.cs)           # borderless chrome, bounds persistence
+├── wwwroot/                       # Blazor UI (index.html, app.css, app.js)
+└── Resources/                     # LaaPatcher.ico, app.manifest
+
+LaaPatcher.Desktop.Tests/          # MSTest suite for the PE layer
+```
+
+Key project facts:
+
+- **`Core`** has no project file — it is a folder of C# sources compiled directly
+  into the desktop app (`<Compile Include="..\Core\**\*.cs" Link="Core\..." />` in
+  `LaaPatcher.Desktop.csproj`) and referenced by the test project the same way. It
+  depends on nothing but the BCL and `Microsoft.Win32` (registry).
+- **`LaaPatcher.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
+  single self-contained `win-x64` executable, and exposes internals to the tests
+  via `InternalsVisibleTo`.
+- **`Directory.Packages.props`** centralises package versions; **`NuGet.Config`**
+  adds the `github` feed used for shared packages.
+
+---
+
+## 3. The PE patching layer (`Core/Pe`)
+
+### 3.1 `PeImage.cs`
+
+Parses a PE image in memory and exposes the one field that matters:
+`DllCharacteristics` in the optional header.
+
+- Validates `MZ`, the `e_lfanew` pointer and the `PE\0\0` signature; anything else
+  throws `InvalidDataException`.
+- `DllCharacteristicsOffset` is derived from the optional-header magic:
+  `+70` for PE32 (`0x010B`), `+68` for PE32+ (`0x020B`).
+- `Is32Bit` checks the machine field against `MachineI386` (`0x014C`).
+- `TrySetLargeAddressAware` ORs in `LargeAddressAwareFlag` (`0x0020`), returns
+  `false` when the flag is already set (idempotency), and produces the patched
+  byte array without touching the file.
+
+### 3.2 `LaaPatcher.cs`
+
+File-level operations built on `PeImage`:
+
+- `Inspect(path)` → `PeTargetStatus` (see below); never throws for missing files.
+- `Apply(path, keepBackup)` → `PatchOutcome`. Writes the patched image, keeping a
+  `<path>.laabak` copy of the original when `keepBackup` is true. Returns
+  `Changed = false` with "Already patched." when the flag is present.
+- `Restore(path)` → copies `.laabak` back over the binary.
+- `BackupSuffix` is the constant `".laabak"`.
+
+### 3.3 `PeTargetStatus.cs`
+
+Immutable record describing one binary: existence, 32-bitness, current LAA state,
+`DllCharacteristics` value, the offset it was read from, file size, and an optional
+`Error`. `Patchable` and `ShortState` derive the UI-facing state
+(`patched` / `unpatched` / `missing` / `not 32-bit` / `unreadable`).
+
+---
+
+## 4. Game discovery and staging (`Core/Game`)
+
+### 4.1 `SteamLocator.cs`
+
+- `InstallPathFromRegistry()` reads `InstallPath` from
+  `HKLM\SOFTWARE\WOW6432Node\Valve\Steam`, then `HKLM\SOFTWARE\Valve\Steam`, then
+  `HKCU\SOFTWARE\Valve\Steam`, returning the first existing directory.
+- `GetLibraryFolders(installPath)` parses `config\libraryfolders.vdf` line by
+  line, taking the **last quoted token** of each line as the library path
+  (un-escaping `\\`), and always includes the install path itself.
+
+### 4.2 `L4D2Targets.cs`
+
+- `AppId = 550`, `GameFolderName = "Left 4 Dead 2"`.
+- `FindGameDirectory()` walks every library folder looking for
+  `<library>\steamapps\common\Left 4 Dead 2\left4dead2.exe`.
+- `GetTargetPaths()` returns the patch list in report order:
+  `left4dead2.exe` (the process image that decides the 2 GB limit) and
+  `bin\engine.dll` (loaded into the same process).
+
+### 4.3 `GameTreeMirror.cs`
+
+`Build(source, destination, skipRootEntries)` deletes and recreates `destination`
+as an NTFS **hard-link** mirror of `source`, skipping the staging folder itself
+and other patcher artefacts. Files that must differ from the originals are
+replaced by the caller with real copies before patching. This makes the staging
+tree cost directory entries instead of gigabytes.
+
+---
+
+## 5. The desktop application (`LaaPatcher.Desktop`)
+
+### 5.1 Startup & single instance (`App.xaml.cs`)
+
+- A per-user named `Mutex` (`LaaPatcher.<domain>.<user>`) enforces a single
+  instance; a second launch logs and exits.
+- Registers `AddWindowsFormsBlazorWebView`, then `PatchService` and
+  `SettingsService` as singletons, loads settings, and shows `MainWindow`.
+- `DispatcherUnhandledException` is handled: the exception is appended to
+  `startup.log` and shown in a message box instead of crashing.
+- All diagnostics go through `BoundedFileLogger` to
+  `%LOCALAPPDATA%\L4D2 LAA Patcher\startup.log`.
+
+### 5.2 The window chrome (`MainWindow.xaml.cs`)
+
+Borderless WPF window with custom min/max/close buttons, modelled on the
+SensorOverlay chrome:
+
+- **WebView2 placeholder during resize** — `WM_SIZING` hides the WebView and shows
+  a plain placeholder; `WM_EXITSIZE_MOVE` restores it, because WebView2 does not
+  redraw cleanly frame by frame while resizing.
+- **`WM_GETMINMAXINFO`** clamps the window to the monitor work area (so a
+  borderless maximized window does not cover the taskbar) and re-applies
+  `MinWidth`/`MinHeight`, which WPF drops once min/max info is claimed.
+- **Bounds persistence** — non-maximized geometry is tracked in `normalBounds`
+  and saved on close; `OnContentRendered` restores it or centres the designed
+  940×640 size on the monitor work area. The window is briefly maximized at
+  `OnSourceInitialized` so WPF does not lay it out at the work-area size before
+  the WebView2 host exists.
+- The Blazor file provider is overridden to serve `wwwroot` from the executable
+  directory, which is required for single-file publishing.
+
+### 5.3 Services (`Services`)
+
+**`SettingsService`** — persists `PatcherSettings` as indented JSON to
+`%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`. Every setter replaces the whole
+record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
+`KeepBackups = true`, `LaunchScriptName = "l4d2_laa.bat"`,
+`ReplaceOriginals = false`, `LaunchArguments = "-noms -steam"`.
+
+**`PatchService`** — the orchestrator between Core and the UI:
+
+- `ResolveGameDirectory()` — settings override first, then `L4D2Targets.FindGameDirectory()`.
+- `Inspect(gameDirectory)` — reports the binaries the game would actually run:
+  staged copies when they exist, otherwise the originals.
+- `Apply(gameDirectory, path)` — staged mode patches the copy under
+  `.laapatched`; replace mode patches in place (with backups) and keeps a
+  `.laapatched` copy next to the binary for the launch script.
+- `BuildStaging(gameDirectory)` — rebuilds the hard-link mirror via
+  `GameTreeMirror.Build`, then for each target deletes the hard link, copies the
+  real file in, and patches it without backups (the tree is disposable).
+  Returns `StagingResult(directory, patchedCount, problems)`.
+- `StagingIsCurrent(gameDirectory)` — true when every staged target exists and
+  carries the LAA flag.
+- `LaunchPatched(gameDirectory, arguments)` — rebuilds staging if stale, then
+  starts the staged `left4dead2.exe` with the staging directory as working
+  directory and the configured arguments.
+- `Restore(gameDirectory, path)` — staged mode deletes the staged copy; replace
+  mode restores from `.laabak` and removes the `.laapatched` copy.
+- `BuildLaunchScript` / `WriteLaunchScript` — generates `l4d2_laa.bat`, which
+  copies every `.laapatched` image back over its target before running `%*`.
+  `BuildLaunchOption` returns the Steam launch-option string
+  `"<game>\l4d2_laa.bat" %command%`.
+
+### 5.4 The Blazor UI (`wwwroot`)
+
+`index.html` loads `blazor.webview.js` and mounts the `Home` component at `#app`;
+`app.css` carries the dark theme (`--bg #101114`, accent `#9c87ff`, etc.);
+`app.js` is a placeholder for future JS interop. The UI is pure Blazor — all
+logic lives in the C# services.
+
+---
+
+## 6. End-to-end patch flow
+
+1. App starts → settings load → `PatchService.ResolveGameDirectory()` finds the
+   game via registry + library folders (or the saved override).
+2. UI calls `Inspect` → each target shows as `unpatched` (or already patched).
+3. User patches:
+   - **Staged mode (default)**: `BuildStaging` mirrors the game folder into
+     `.laapatched` with hard links and writes patched binaries there; originals
+     untouched.
+   - **Replace mode**: `Apply` patches the binary in place, keeps `.laabak`,
+     and stores a `.laapatched` copy for the launch script.
+4. User writes the launch script (`WriteLaunchScript`) and pastes the generated
+   launch option (`BuildLaunchOption`) into Steam's launch options, so every
+   launch re-applies the patch and survives "verify integrity".
+5. Or the user launches directly with `LaunchPatched`.
+
+---
+
+## 7. Notable design decisions
+
+- **Core is UI-free** so the PE logic is unit-testable without WPF or WebView2.
+- **Staging by default** — the game folder's real binaries are never modified
+  unless the user explicitly enables `ReplaceOriginals`.
+- **Hard links instead of copies** — multi-GB games mirror cheaply.
+- **Launch script instead of a service** — no installed component is required;
+  the `.bat` + `%command%` trick re-applies the patch on every Steam launch.
+- **Idempotent patching** — `TrySetLargeAddressAware` refuses to rewrite an
+  already-flagged image, and `Apply` reports "Already patched." instead of
+  failing.
+- **Bounded log** — the startup log trims itself past 512 KB rather than growing
+  unbounded.
+
+---
+
+## 8. Build, run, test
+
+```powershell
+dotnet restore LaaPatcher.slnx
+dotnet build LaaPatcher.Desktop/LaaPatcher.Desktop.csproj --configuration Release
+dotnet run --project LaaPatcher.Desktop/LaaPatcher.Desktop.csproj
+dotnet test LaaPatcher.Desktop.Tests/LaaPatcher.Desktop.Tests.csproj
+```
+
+CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
+`dotnet list package --vulnerable` check. Releases
+(`.github/workflows/release.yml`) publish a self-contained `win-x64` zip on `v*`
+tags.
+
+## 9. Testing (`LaaPatcher.Desktop.Tests`)
+
+`PePatchTests.cs` builds synthetic 512-byte PE images and covers:
+
+- PE32 parsing: machine, `DllCharacteristics`, offset `+70`.
+- PE32+ offset selection (`+68`).
+- Flag setting and idempotency.
+- Rejection of non-PE files.
+- The full `Apply` → backup → re-apply → `Restore` cycle on a real temp file.
+- Missing-file handling.

@@ -1,0 +1,18 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+*.binlog
+
+## Build output
+publish/
+artifacts/
+**/bin-test*/
+**/Properties/PublishProfiles/*.pubxml
+
+## OS
+Thumbs.db
+.DS_Store
