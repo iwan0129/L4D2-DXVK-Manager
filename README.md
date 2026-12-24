@@ -18,6 +18,9 @@ hard-linked staging tree inside the game folder and can also emit a
 Steam launch option that re-applies the patch on every launch, so Steam's
 "verify integrity of game files" cannot undo it.
 
+> Unofficial fan-made tool. Left 4 Dead 2 is a trademark of Valve Corporation.
+> This project is not affiliated with or endorsed by Valve.
+
 ## Contents
 
 - [Features](#features)
