@@ -63,7 +63,6 @@ public sealed class DxvkInstaller
     [
         "d3d9.maxFrameLatency = 1",
         "d3d9.textureMemory = 1024",
-        "d3d9.forceSwapchainMSAA = 2",
         "dxvk.enableNvLowLatency2 = True",
         "d3d9.adapterGroups = True",
     ];
