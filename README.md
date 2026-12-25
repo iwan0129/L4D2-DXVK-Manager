@@ -7,13 +7,16 @@
 </p>
 
 <p align="center">
-  <strong>A LargeAddressAware patcher for Left 4 Dead 2</strong><br>
+  <strong>A LargeAddressAware and DXVK manager for Left 4 Dead 2</strong><br>
   Patches the game's 32-bit binaries with the LAA flag so the engine can address
   more than 2 GB of memory — which is what keeps the game stable when many
-  high-resolution mods are loaded. It can also install
+  high-resolution mods are loaded. It also installs
   <a href="https://github.com/doitsujin/dxvk/releases">DXVK</a> beside the
   patch, so the 32-bit Direct3D 9 game runs on Vulkan for better stability and
-  lower memory use with heavy mod loads.
+  lower memory use with heavy mod loads, tracks the newest DXVK release and
+  offers to update an installed wrapper, wires up the Steam launch options that
+  re-apply the patch on every launch, and validates the launch path before
+  starting the game.
 </p>
 
 The app never destroys the original game files: by default it patches a

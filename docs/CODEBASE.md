@@ -28,7 +28,8 @@ the patching pipeline flows, and how the desktop application is wired together.
 
 L4D2 DXVK Manager is a single-surface Windows desktop app: a WPF window hosting a
 Blazor WebView UI that patches Left 4 Dead 2's 32-bit binaries with the
-`LargeAddressAware` flag.
+`LargeAddressAware` flag, installs and updates the DXVK Vulkan wrapper beside the
+patch, and manages the Steam launch options that re-apply both.
 
 | Layer | Technology | Purpose |
 |---|---|---|
