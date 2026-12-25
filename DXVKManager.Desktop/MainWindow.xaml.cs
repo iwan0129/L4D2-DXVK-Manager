@@ -74,6 +74,11 @@ public partial class MainWindow : Window
         // Maximizing first lets the shell own the size; ContentRendered takes it back down to the
         // designed size once the content has been laid out.
         WindowState = WindowState.Maximized;
+
+        // Dragging or resizing never raises StateChanged, so the geometry has to be tracked here
+        // too or a moved window would save its stale pre-restore position.
+        LocationChanged += OnWindowGeometryChanged;
+        SizeChanged += OnWindowGeometryChanged;
     }
 
     // Restores the geometry saved at the last close; with nothing saved the window comes up at its
@@ -83,30 +88,36 @@ public partial class MainWindow : Window
         base.OnContentRendered(e);
 
         WindowBounds? saved = settings.Current.Bounds;
-        if (saved is not null && saved.Width > 0 && saved.Height > 0)
+        // A saved 0,0 position is the stale default the old tracking could persist, not a real
+        // placement, so it falls through to the centered restore instead of pinning the window
+        // to the screen corner.
+        if (saved is not null && saved.Width > 0 && saved.Height > 0 && !(saved.Left == 0 && saved.Top == 0))
         {
             Width = saved.Width;
             Height = saved.Height;
             Left = saved.Left;
             Top = saved.Top;
+            normalBounds = new WindowBounds { Left = saved.Left, Top = saved.Top, Width = saved.Width, Height = saved.Height };
             WindowState = saved.Maximized ? WindowState.Maximized : WindowState.Normal;
             Opacity = 1;
             return;
         }
 
-        WindowState = WindowState.Normal;
         Width = InitialWidthDips;
         Height = InitialHeightDips;
 
         IntPtr monitor = MonitorFromWindow(windowSource?.Handle ?? IntPtr.Zero, MonitorDefaultToNearest);
         if (monitor == IntPtr.Zero)
         {
+            WindowState = WindowState.Normal;
+            Opacity = 1;
             return;
         }
 
         MonitorInfo monitorInfo = new() { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(monitor, ref monitorInfo))
         {
+            WindowState = WindowState.Normal;
             Opacity = 1;
             return;
         }
@@ -116,6 +127,8 @@ public partial class MainWindow : Window
         double height = Height * dpi.DpiScaleY;
         Left = (monitorInfo.Work.Left + (monitorInfo.Work.Right - monitorInfo.Work.Left - width) / 2) / dpi.DpiScaleX;
         Top = (monitorInfo.Work.Top + (monitorInfo.Work.Bottom - monitorInfo.Work.Top - height) / 2) / dpi.DpiScaleY;
+        normalBounds = new WindowBounds { Left = Left, Top = Top, Width = Width, Height = Height };
+        WindowState = WindowState.Normal;
         Opacity = 1;
     }
 
@@ -231,6 +244,16 @@ public partial class MainWindow : Window
         public NativeRect Monitor;
         public NativeRect Work;
         public uint Flags;
+    }
+
+    private void OnWindowGeometryChanged(object? sender, EventArgs e)
+    {
+        // Dragging and resizing change the geometry without a state change; remember it so the
+        // position saved at close is the one the user actually left the window at.
+        if (WindowState == WindowState.Normal)
+        {
+            normalBounds = new WindowBounds { Left = Left, Top = Top, Width = Width, Height = Height };
+        }
     }
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
