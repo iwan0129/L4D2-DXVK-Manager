@@ -1,4 +1,5 @@
 using System.IO;
+using System.Collections.Generic;
 using System.IO.Compression;
 using LAAPatcher.Core.Archive;
 using System.Text;
@@ -147,6 +148,38 @@ public class DxvkInstallerTests
         ]));
 
         StringAssert.Contains(DxvkInstaller.ConfText, "d3d9.maxFrameLatency = 1");
+    }
+
+    [TestMethod]
+    public void ProgressStream_ReportsBytesAgainstTheAnnouncedTotal()
+    {
+        byte[] payload = new byte[5000];
+        var received = new List<PatchProgress>();
+        var collector = new CollectingProgress(received);
+        using var body = new MemoryStream(payload);
+        using var tracked = new DxvkInstaller.ProgressStream(body, payload.Length, collector);
+
+        Assert.AreEqual(1, received.Count, "the initial 0-byte report is missing");
+        Assert.AreEqual(0, received[0].Completed);
+        Assert.AreEqual(payload.Length, received[0].Total);
+
+        tracked.CopyTo(Stream.Null);
+
+        Assert.AreEqual(payload.Length, tracked.Position);
+        Assert.AreEqual(payload.Length, received[^1].Completed);
+        Assert.AreEqual(payload.Length, received[^1].Total);
+        StringAssert.Contains(received[^1].Label, "KB");
+        StringAssert.StartsWith(received[^1].Phase, "Downloading DXVK");
+    }
+
+    /// <summary>Records progress synchronously; <see cref="Progress{T}"/> would post to the thread pool.</summary>
+    private sealed class CollectingProgress : IProgress<PatchProgress>
+    {
+        private readonly List<PatchProgress> received;
+
+        public CollectingProgress(List<PatchProgress> received) => this.received = received;
+
+        public void Report(PatchProgress value) => received.Add(value);
     }
 
     private static DxvkInstaller CreateInstaller(params (string Name, string Content)[] members) =>

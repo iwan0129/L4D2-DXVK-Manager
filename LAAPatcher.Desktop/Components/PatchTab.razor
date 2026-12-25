@@ -7,7 +7,8 @@
                  Phase="@progressPhase"
                  Completed="@progressCompleted"
                  Total="@progressTotal"
-                 Current="@progressCurrent" />
+                 Current="@progressCurrent"
+                 Label="@progressLabel" />
 
 <h2>Game binaries</h2>
 
@@ -111,6 +112,7 @@ else
     private string busyTitle = "Working...";
     private string progressPhase = string.Empty;
     private string progressCurrent = string.Empty;
+    private string progressLabel = string.Empty;
     private int progressCompleted;
     private int progressTotal;
 
@@ -129,6 +131,7 @@ else
         busyTitle = title;
         progressPhase = string.Empty;
         progressCurrent = string.Empty;
+        progressLabel = string.Empty;
         progressCompleted = 0;
         progressTotal = 0;
         StateHasChanged();
@@ -139,6 +142,7 @@ else
             {
                 progressPhase = p.Phase;
                 progressCurrent = p.Current;
+                progressLabel = p.Label ?? string.Empty;
                 progressCompleted = p.Completed;
                 progressTotal = p.Total;
                 InvokeAsync(StateHasChanged);
@@ -151,6 +155,7 @@ else
             busy = false;
             progressPhase = string.Empty;
             progressCurrent = string.Empty;
+            progressLabel = string.Empty;
             progressCompleted = 0;
             progressTotal = 0;
             if (refresh)
@@ -337,9 +342,7 @@ else
         }
         return RunAsync("Installing DXVK", async progress =>
         {
-            progress.Report(new PatchProgress(0, 1, string.Empty, "Downloading DXVK 3.2.1"));
-            DxvkResult result = await Task.Run(() => Patches.InstallDxvk(dir));
-            progress.Report(new PatchProgress(1, 1, string.Empty, "Installing DXVK"));
+            DxvkResult result = await Task.Run(() => Patches.InstallDxvk(dir, progress));
             AppendMessage(result.Message);
         });
     }

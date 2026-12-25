@@ -26,9 +26,14 @@
     private int Percent => Total <= 0 ? 0 : (int)Math.Clamp((long)Completed * 100 / Total, 0, 100);
 
     private string Detail =>
-        Total <= 0
-            ? Phase
-            : $"{Phase}: {Completed} / {Total}{(string.IsNullOrEmpty(Current) ? string.Empty : " - " + Current)}";
+        !string.IsNullOrEmpty(Label)
+            ? $"{Phase}: {Label}"
+            : Total <= 0
+                ? Phase
+                : $"{Phase}: {Completed} / {Total}{(string.IsNullOrEmpty(Current) ? string.Empty : " - " + Current)}";
 
     [Parameter] public string Current { get; set; } = string.Empty;
+
+    /// <summary>Optional human-readable progress text (for example bytes transferred) shown instead of the counters.</summary>
+    [Parameter] public string Label { get; set; } = string.Empty;
 }

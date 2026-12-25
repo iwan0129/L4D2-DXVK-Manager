@@ -237,6 +237,12 @@ temp directory, copies it over `<dir>\d3d9.dll` and writes `ConfText` to
 optional `Func<Stream>` archive factory, which is the seam the unit tests use to
 feed a synthetic archive instead of the network.
 
+`Install` also accepts an `IProgress<PatchProgress>`. When the download announces
+a `Content-Length`, the body is wrapped in `DxvkInstaller.ProgressStream`, which
+counts the bytes read and reports them as `Completed`/`Total` with a
+`Label` such as `12.3 MB / 45.6 MB`; the overlay shows that label instead of the
+item counters. Without a known length the download reports no byte progress.
+
 **`TarArchive`** (`Core/Archive/TarArchive.cs`) — a minimal streaming tar reader
 used only by the DXVK installer. It handles ustar and GNU headers, `L` long-name
 members, the ustar prefix field, base-256 sizes and octal size fields, and writes

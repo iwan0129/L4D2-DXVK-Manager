@@ -66,7 +66,7 @@ public sealed class DxvkInstaller
     public static string ConfPath(string gameDirectory) => Path.Combine(gameDirectory, ConfFileName);
 
     /// <summary>Downloads the release archive, extracts the 32-bit wrapper and writes the configuration.</summary>
-    public DxvkResult Install(string gameDirectory)
+    public DxvkResult Install(string gameDirectory, IProgress<PatchProgress>? progress = null)
     {
         if (!Directory.Exists(gameDirectory))
         {
@@ -82,7 +82,7 @@ public sealed class DxvkInstaller
         try
         {
             string extracted;
-            using (Stream archiveStream = OpenArchive())
+            using (Stream archiveStream = OpenArchive(progress))
             {
                 string? member = TarArchive.ExtractMember(archiveStream, ArchiveMember, temp);
                 if (member is null)
@@ -135,9 +135,10 @@ public sealed class DxvkInstaller
     }
 
     /// <summary>Opens the release archive as a decompressed tar stream.</summary>
-    private GZipStream OpenArchive() => Decompress(archive is not null ? archive() : Download());
+    private GZipStream OpenArchive(IProgress<PatchProgress>? progress) =>
+        Decompress(archive is not null ? archive() : Download(progress));
 
-    private Stream Download()
+    private Stream Download(IProgress<PatchProgress>? progress)
     {
         using HttpResponseMessage response = Http.GetAsync(ReleaseUrl, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
         if (!response.IsSuccessStatusCode)
@@ -145,7 +146,85 @@ public sealed class DxvkInstaller
             throw new HttpRequestException($"Download failed with HTTP {(int)response.StatusCode}: {ReleaseUrl}");
         }
 
-        return response.Content.ReadAsStream();
+        long total = response.Content.Headers.ContentLength ?? -1;
+        Stream body = response.Content.ReadAsStream();
+        if (progress is null || total <= 0)
+        {
+            return body;
+        }
+
+        return new ProgressStream(body, total, progress);
+    }
+
+    /// <summary>
+    /// Wraps the download body and reports bytes received against the announced <c>Content-Length</c>.
+    /// </summary>
+    public sealed class ProgressStream : Stream
+    {
+        private readonly Stream inner;
+        private readonly long total;
+        private readonly IProgress<PatchProgress> progress;
+        private long read;
+
+        public ProgressStream(Stream inner, long total, IProgress<PatchProgress> progress)
+        {
+            this.inner = inner;
+            this.total = total;
+            this.progress = progress;
+            progress.Report(Report(0));
+        }
+
+        public override bool CanRead => inner.CanRead;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => total;
+
+        public override long Position
+        {
+            get => read;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int got = inner.Read(buffer, offset, count);
+            if (got > 0)
+            {
+                read += got;
+                progress.Report(Report(read));
+            }
+
+            return got;
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private PatchProgress Report(long bytes) => new((int)Math.Min(bytes, int.MaxValue), (int)Math.Min(total, int.MaxValue), string.Empty, $"Downloading DXVK {Version}")
+        {
+            Label = $"{Format(bytes)} / {Format(total)}",
+        };
+
+        private static string Format(long bytes) =>
+            bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024.0):F1} MB" : $"{Math.Max(bytes, 0) / 1024.0:F0} KB";
     }
 
     private static GZipStream Decompress(Stream compressed)
