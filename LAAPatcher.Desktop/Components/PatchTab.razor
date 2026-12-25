@@ -55,10 +55,12 @@ else
         <p class="muted">
             @(staged
                 ? $"Patched copies are ready in {PatchService.StagingFolderName}. The original game files are untouched."
-                : "Build the patched tree to run the game from patched copies without replacing the originals. Launch stays disabled until a valid patch exists.")
+                : replaceOriginals
+                    ? "Launching patches the binaries in place and keeps a patched copy for the launch script."
+                    : "Build the patched tree to run the game from patched copies without replacing the originals. Launch stays disabled until a valid patch exists.")
         </p>
         <div class="row">
-            <button class="btn primary" disabled="@(busy || !staged)" @onclick="Launch">Launch patched</button>
+            <button class="btn primary" disabled="@(busy || !canLaunch)" @onclick="Launch">Launch patched</button>
             <button class="btn" disabled="@busy" @onclick="Rebuild">@(staged ? "Rebuild patched tree" : "Build patched tree")</button>
         </div>
         <label class="row" style="margin-top:10px">
@@ -167,6 +169,13 @@ else
     private string launchArguments = string.Empty;
     private bool dxvkInstalled;
 
+    /// <summary>
+    /// Whether "Launch patched" may run. With the originals replaced the staged tree is not a
+    /// prerequisite - <c>LaunchPatched</c> builds it on demand - so only a resolved game folder
+    /// gates the button.
+    /// </summary>
+    private bool canLaunch => PatchService.CanLaunch(gameDirectory, replaceOriginals, staged);
+
     /// <summary>Where DXVK lands: the patched tree when one exists, otherwise the game folder.</summary>
     private string DxvkFolder =>
         gameDirectory is null
@@ -245,8 +254,9 @@ else
     }
 
     /// <summary>
-    /// Launches the staged executable, but only after confirming a valid patch is present. When it
-    /// is not, the state is refreshed so the button disables itself instead of launching.
+    /// Launches the patched executable. With the originals replaced the launch builds the staged
+    /// tree itself, so only the folder-variant path needs a current patch up front; when that is
+    /// missing the state is refreshed so the button disables itself instead of launching.
     /// </summary>
     private Task Launch()
     {
@@ -256,7 +266,7 @@ else
             return Task.CompletedTask;
         }
 
-        if (!PatchService.StagingIsCurrent(dir))
+        if (PatchService.LaunchNeedsBuild(dir, replaceOriginals))
         {
             staged = false;
             AppendMessage("No valid patch is installed - build the patched tree before launching.");
