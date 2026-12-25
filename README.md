@@ -7,10 +7,6 @@
 </p>
 
 <p align="center">
-  <img src="Images/Screenshot.png" alt="L4D2 DXVK Manager showing the Patch tab with LAA binaries, launch options and DXVK controls" width="1000">
-</p>
-
-<p align="center">
   <strong>A LargeAddressAware and DXVK manager for Left 4 Dead 2</strong><br>
   Patches the game's 32-bit binaries with the LAA flag so the engine can address
   more than 2 GB of memory — which is what keeps the game stable when many
@@ -30,6 +26,12 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 
 > Unofficial fan-made tool. Left 4 Dead 2 is a trademark of Valve Corporation.
 > This project is not affiliated with or endorsed by Valve.
+
+## App preview
+
+<p align="center">
+  <img src="Images/Screenshot.png" alt="L4D2 DXVK Manager showing the Patch tab with LAA binaries, launch options and DXVK controls" width="1000">
+</p>
 
 ## Contents
 
