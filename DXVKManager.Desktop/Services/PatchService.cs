@@ -195,9 +195,9 @@ public sealed class PatchService
     }
 
     /// <summary>
-    /// Whether "Launch patched" may run. <see cref="LaunchPatched"/> builds the staged tree on
-    /// demand, so a current tree is only required when the originals are left in place; with
-    /// <c>ReplaceOriginals</c> on, a resolved game directory is enough.
+    /// Whether "Launch patched" may run. With <c>ReplaceOriginals</c> on the game file is patched
+    /// in place and no staged tree is needed, so a resolved game directory is enough; otherwise
+    /// <see cref="LaunchPatched"/> builds the staged tree on demand and a current tree gates it.
     /// </summary>
     public static bool CanLaunch(string? gameDirectory, bool replaceOriginals, bool staged) =>
         gameDirectory is not null && (replaceOriginals || staged);
@@ -209,18 +209,36 @@ public sealed class PatchService
     public static bool LaunchNeedsBuild(string? gameDirectory, bool replaceOriginals) =>
         gameDirectory is not null && !replaceOriginals && !StagingIsCurrent(gameDirectory);
 
-    /// <summary>Starts the staged, patched executable with the game directory as working directory.</summary>
-    public LaunchResult LaunchPatched(string gameDirectory, string? arguments = null)
+    /// <summary>
+    /// Which executable to start and from where: with the originals replaced the patched image is
+    /// the game file itself, otherwise the hard-linked copy in the staged tree.
+    /// </summary>
+    public static (string Exe, string WorkingDirectory) LaunchTarget(string gameDirectory, bool replaceOriginals)
     {
-        if (!StagingIsCurrent(gameDirectory))
+        string target = L4D2Targets.GetTargetPaths(gameDirectory)[0];
+        return replaceOriginals
+            ? (target, gameDirectory)
+            : (StagedPath(gameDirectory, target), StagingDirectory(gameDirectory));
+    }
+
+    /// <summary>
+    /// Starts the patched executable. With <paramref name="replaceOriginals"/> off that is the
+    /// staged copy, so the staged tree is built first when it is missing or stale; with the
+    /// originals replaced the game file is already patched and no staged tree is needed.
+    /// </summary>
+    public LaunchResult LaunchPatched(string gameDirectory, string? arguments = null, bool replaceOriginals = false)
+    {
+        if (!replaceOriginals && !StagingIsCurrent(gameDirectory))
         {
             BuildStaging(gameDirectory);
         }
 
-        string exe = StagedPath(gameDirectory, L4D2Targets.GetTargetPaths(gameDirectory)[0]);
+        (string exe, string workingDirectory) = LaunchTarget(gameDirectory, replaceOriginals);
         if (!File.Exists(exe))
         {
-            return new LaunchResult(false, $"Staged executable is missing: {exe}");
+            return new LaunchResult(false, replaceOriginals
+                ? $"Patched executable is missing: {exe}"
+                : $"Staged executable is missing: {exe}");
         }
 
         string args = string.IsNullOrWhiteSpace(arguments) ? settings.Current.LaunchArguments : arguments;
@@ -233,7 +251,7 @@ public sealed class PatchService
         {
             ProcessStartInfo start = new(exe)
             {
-                WorkingDirectory = StagingDirectory(gameDirectory),
+                WorkingDirectory = workingDirectory,
                 Arguments = args,
                 UseShellExecute = false,
             };
@@ -307,21 +325,30 @@ public sealed class PatchService
     /// The folder DXVK belongs in: the staged tree once a patch has been installed, otherwise the
     /// game directory itself.
     /// </summary>
-    public static string DXVKDirectory(string gameDirectory) =>
-        Directory.Exists(StagingDirectory(gameDirectory)) ? StagingDirectory(gameDirectory) : gameDirectory;
+    public static string DXVKDirectory(string gameDirectory) => DXVKDirectory(gameDirectory, replaceOriginals: false);
+
+    /// <summary>
+    /// The folder DXVK belongs in for the current patch mode. With the originals replaced the game
+    /// directory runs the patched image directly, so DXVK has to sit there even when a staged tree
+    /// is left over from an earlier folder-variant run.
+    /// </summary>
+    public static string DXVKDirectory(string gameDirectory, bool replaceOriginals) =>
+        !replaceOriginals && Directory.Exists(StagingDirectory(gameDirectory))
+            ? StagingDirectory(gameDirectory)
+            : gameDirectory;
 
     /// <summary>Reports whether the DXVK wrapper is present in the patch folder.</summary>
-    public static DXVKState InspectDXVK(string gameDirectory) => DXVKInstaller.Inspect(DXVKDirectory(gameDirectory));
+    public DXVKState InspectDXVK(string gameDirectory) => DXVKInstaller.Inspect(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals));
 
     /// <summary>
     /// Compares the installed wrapper with the newest published DXVK release, so the UI can enable
     /// the install button only when a first install or an upgrade is possible.
     /// </summary>
-    public DXVKUpdateState CheckDXVKUpdate(string gameDirectory) => dxvk.CheckUpdate(DXVKDirectory(gameDirectory));
+    public DXVKUpdateState CheckDXVKUpdate(string gameDirectory) => dxvk.CheckUpdate(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals));
 
-    public DXVKResult InstallDXVK(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DXVKDirectory(gameDirectory), progress);
+    public DXVKResult InstallDXVK(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), progress);
 
-    public static DXVKResult RemoveDXVK(string gameDirectory) => DXVKInstaller.Remove(DXVKDirectory(gameDirectory), LogDXVK);
+    public DXVKResult RemoveDXVK(string gameDirectory) => DXVKInstaller.Remove(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), LogDXVK);
 }
 
 /// <summary>Outcome of building the hard-linked, patched staging tree.</summary>

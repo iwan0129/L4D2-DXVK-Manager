@@ -35,8 +35,11 @@ description: Use when changing Steam/game directory discovery, the target binary
   original binaries. It copies each `.laapatched` image back over its target
   before running `%*`, and the Steam launch option is
   `"<game>\l4d2_laa.bat" %command%`. Do not change the `%command%` contract.
-- `LaunchPatched` uses the staging directory as the working directory; keep that
-  or the game will not find its assets.
+- `LaunchPatched` starts the executable `LaunchTarget` names: the staged copy
+  with the staging directory as working directory in folder mode, the in-place
+  game file with the game directory otherwise. Never build the staged tree in
+  replace mode, and keep the working directory next to the executable or the
+  game will not find its assets.
 
 ## Tests
 

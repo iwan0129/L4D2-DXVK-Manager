@@ -190,17 +190,20 @@ else
                 : dxvkUpdate.Message;
 
     /// <summary>
-    /// Whether "Launch patched" may run. With the originals replaced the staged tree is not a
-    /// prerequisite - <c>LaunchPatched</c> builds it on demand - so only a resolved game folder
+    /// Whether "Launch patched" may run. With the originals replaced the launch runs the patched
+    /// game file directly and no staged tree is a prerequisite, so only a resolved game folder
     /// gates the button.
     /// </summary>
     private bool canLaunch => PatchService.CanLaunch(gameDirectory, replaceOriginals, staged);
 
-    /// <summary>Where DXVK lands: the patched tree when one exists, otherwise the game folder.</summary>
+    /// <summary>
+    /// Where DXVK lands: the patched tree in folder mode when one exists, otherwise the game
+    /// folder - which is also the only place DXVK goes with the originals replaced.
+    /// </summary>
     private string DXVKFolder =>
         gameDirectory is null
             ? "the game folder"
-            : Path.GetFileName(PatchService.DXVKDirectory(gameDirectory)) is PatchService.StagingFolderName
+            : Path.GetFileName(PatchService.DXVKDirectory(gameDirectory, replaceOriginals)) is PatchService.StagingFolderName
                 ? PatchService.StagingFolderName
                 : "the game folder";
 
@@ -213,7 +216,7 @@ else
         staged = gameDirectory is not null && PatchService.StagingIsCurrent(gameDirectory);
         replaceOriginals = Patches.ReplaceOriginals;
         launchArguments = Patches.LaunchArguments;
-        dxvkInstalled = gameDirectory is not null && PatchService.InspectDXVK(gameDirectory).Installed;
+        dxvkInstalled = gameDirectory is not null && Patches.InspectDXVK(gameDirectory).Installed;
         if (!dxvkInstalled)
         {
             dxvkUpdate = null;
@@ -278,9 +281,10 @@ else
     }
 
     /// <summary>
-    /// Launches the patched executable. With the originals replaced the launch builds the staged
-    /// tree itself, so only the folder-variant path needs a current patch up front; when that is
-    /// missing the state is refreshed so the button disables itself instead of launching.
+    /// Launches the patched executable. With the originals replaced that is the game file itself
+    /// and no staged tree is built, so only the folder-variant path needs a current patch up
+    /// front; when that is missing the state is refreshed so the button disables itself instead
+    /// of launching.
     /// </summary>
     private Task Launch()
     {
@@ -301,7 +305,7 @@ else
         return RunAsync("Launching game", async progress =>
         {
             progress.Report(new PatchProgress(0, 1, string.Empty, "Starting patched executable"));
-            LaunchResult result = await Task.Run(() => Patches.LaunchPatched(dir));
+            LaunchResult result = await Task.Run(() => Patches.LaunchPatched(dir, replaceOriginals: replaceOriginals));
             progress.Report(new PatchProgress(1, 1, string.Empty, "Starting patched executable"));
             AppendMessage(result.Message);
         });
@@ -409,7 +413,7 @@ else
         return RunAsync("Removing DXVK", async progress =>
         {
             progress.Report(new PatchProgress(0, 1, string.Empty, "Removing DXVK"));
-            DXVKResult result = await Task.Run(() => PatchService.RemoveDXVK(dir));
+            DXVKResult result = await Task.Run(() => Patches.RemoveDXVK(dir));
             progress.Report(new PatchProgress(1, 1, string.Empty, "Removing DXVK"));
             AppendMessage(result.Message);
         });

@@ -228,9 +228,14 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 - `CanLaunch` / `LaunchNeedsBuild` — the static gates behind the Launch button:
   the former decides whether it is enabled, the latter whether a click must
   refuse because the folder-variant tree is missing or stale.
-- `LaunchPatched(gameDirectory, arguments)` — rebuilds staging if stale, then
-  starts the staged `left4dead2.exe` with the staging directory as working
-  directory and the configured arguments.
+- `LaunchTarget(gameDirectory, replaceOriginals)` — pure helper naming the
+  executable to start and its working directory: the game file itself in replace
+  mode, the staged copy and the staging directory otherwise.
+- `LaunchPatched(gameDirectory, arguments, replaceOriginals)` — with
+  `replaceOriginals` off it rebuilds staging if stale, then starts the staged
+  `left4dead2.exe` with the staging directory as working directory; with it on
+  it starts the in-place patched game file with the game directory as working
+  directory and never builds the staged tree.
 - `Restore(gameDirectory, path)` — staged mode deletes the staged copy; replace
   mode restores from `.laabak` and removes the `.laapatched` copy.
 - `BuildLaunchScript` / `WriteLaunchScript` — generates `l4d2_laa.bat`, which
@@ -242,10 +247,12 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   `L4D2Targets.AppId`; the Patch tab's *Load Steam options* button fills the
   launch-argument field from it.
 - `DXVKDirectory` — resolves where DXVK belongs: `.laapatched` when a patched
-  tree exists, otherwise the game folder.
+  tree exists in folder mode, otherwise the game folder. The
+  `replaceOriginals` overload ignores a leftover staged tree, because the game
+  file is the one that runs.
 - `InspectDXVK` / `CheckDXVKUpdate` / `InstallDXVK` / `RemoveDXVK` — thin wrappers over
-  `DXVKInstaller`, all routed through `DXVKDirectory`; the first and last are
-  static. `PatchService` also supplies the `Action<string>` log sink that routes
+  `DXVKInstaller`, all routed through the mode-aware `DXVKDirectory` using the
+  current `ReplaceOriginals` setting. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
 - `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
   `IProgress<PatchProgress>` so the UI can report phase, count and current file.
@@ -323,7 +330,9 @@ overlay (phase, percentage, current file) driven by those values, styled by the
 `ReplaceOriginals` is on and otherwise also requires a current staged tree;
 `Launch` re-checks with `PatchService.LaunchNeedsBuild` and, when the patch is
 missing or stale, clears `staged` and refreshes so the button disables itself
-instead of starting an unpatched process. `LoadSteamArguments` fills the launch-argument field from
+instead of starting an unpatched process. It then passes the checkbox state to
+`PatchService.LaunchPatched`, so replace mode launches the game file directly
+without building the staged tree. `LoadSteamArguments` fills the launch-argument field from
 `PatchService.SteamLaunchArguments()`.
 
 ---
@@ -344,7 +353,9 @@ instead of starting an unpatched process. `LoadSteamArguments` fills the launch-
    launch re-applies the patch and survives "verify integrity".
 5. Or the user launches directly with `LaunchPatched` — the button is enabled
    whenever a game folder is resolved and either `ReplaceOriginals` is on or
-   `StagingIsCurrent` holds, and re-checks on click.
+   `StagingIsCurrent` holds, and re-checks on click. Replace mode starts the
+   in-place patched game file; folder mode builds the staged tree if needed and
+   starts the staged copy.
 6. Optionally the user installs DXVK from the Patch tab; the wrapper lands in
    whichever folder currently holds the patch.
 

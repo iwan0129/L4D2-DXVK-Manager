@@ -34,6 +34,40 @@ public class LaunchGateTests
     }
 
     [TestMethod]
+    public void LaunchTargetRunsThePatchedGameFileWhenOriginalsAreReplaced()
+    {
+        (string exe, string workingDirectory) = PatchService.LaunchTarget(@"C:\games\L4D2", replaceOriginals: true);
+
+        Assert.AreEqual(@"C:\games\L4D2\left4dead2.exe", exe);
+        Assert.AreEqual(@"C:\games\L4D2", workingDirectory);
+    }
+
+    [TestMethod]
+    public void LaunchTargetRunsTheStagedCopyWhenOriginalsAreLeftInPlace()
+    {
+        (string exe, string workingDirectory) = PatchService.LaunchTarget(@"C:\games\L4D2", replaceOriginals: false);
+
+        Assert.AreEqual(Path.Combine(@"C:\games\L4D2", PatchService.StagingFolderName, "left4dead2.exe"), exe);
+        Assert.AreEqual(Path.Combine(@"C:\games\L4D2", PatchService.StagingFolderName), workingDirectory);
+    }
+
+    [TestMethod]
+    public void DXVKDirectoryIgnoresALeftoverStagedTreeWhenOriginalsAreReplaced()
+    {
+        string game = Path.Combine(Path.GetTempPath(), "laa-dxvk-inplace", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(game, PatchService.StagingFolderName));
+        try
+        {
+            Assert.AreEqual(Path.Combine(game, PatchService.StagingFolderName), PatchService.DXVKDirectory(game));
+            Assert.AreEqual(game, PatchService.DXVKDirectory(game, replaceOriginals: true));
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void LaunchNeedsBuildFallsBackToStagingStateForTheFolderVariant()
     {
         string game = Path.Combine(Path.GetTempPath(), "laa-launch-gate", Guid.NewGuid().ToString("N"));
