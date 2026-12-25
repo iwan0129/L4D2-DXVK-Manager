@@ -69,6 +69,20 @@ else
             Uses these arguments when launching; empty falls back to the options set in Steam.
         </div>
     </div>
+
+    <div class="card" style="margin-top:14px">
+        <h2>DXVK</h2>
+        <p class="muted">
+            @(dxvkInstalled
+                ? "DXVK's d3d9.dll is installed next to left4dead2.exe."
+                : $"Installs the 32-bit DXVK d3d9.dll and a dxvk.conf next to left4dead2.exe.")
+        </p>
+        <div class="row">
+            <span class="badge @(dxvkInstalled ? "ok" : "warn")">@(dxvkInstalled ? "installed" : "not installed")</span>
+            <button class="btn primary" disabled="@busy" @onclick="InstallDxvk">Install DXVK</button>
+            <button class="btn" disabled="@(busy || !dxvkInstalled)" @onclick="RemoveDxvk">Remove DXVK</button>
+        </div>
+    </div>
 }
 
 @if (log.Length > 0)
@@ -87,6 +101,7 @@ else
     private bool staged;
     private bool replaceOriginals;
     private string launchArguments = string.Empty;
+    private bool dxvkInstalled;
 
     protected override void OnInitialized() => Refresh();
 
@@ -97,6 +112,7 @@ else
         staged = gameDirectory is not null && PatchService.StagingIsCurrent(gameDirectory);
         replaceOriginals = Patches.ReplaceOriginals;
         launchArguments = Patches.LaunchArguments;
+        dxvkInstalled = gameDirectory is not null && PatchService.InspectDxvk(gameDirectory).Installed;
     }
 
     private void SetReplaceOriginals(bool value)
@@ -201,6 +217,44 @@ else
             {
                 Append(Patches.Apply(gameDirectory, target.Path));
             }
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void InstallDxvk()
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            AppendMessage(Patches.InstallDxvk(gameDirectory).Message);
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void RemoveDxvk()
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            AppendMessage(PatchService.RemoveDxvk(gameDirectory).Message);
         }
         finally
         {

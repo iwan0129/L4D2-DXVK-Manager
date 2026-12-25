@@ -17,10 +17,17 @@ public sealed class PatchService
     public const string StagingFolderName = ".laapatched";
 
     private readonly SettingsService settings;
+    private readonly DxvkInstaller dxvk;
 
     public PatchService(SettingsService settings)
+        : this(settings, new DxvkInstaller())
+    {
+    }
+
+    public PatchService(SettingsService settings, DxvkInstaller dxvk)
     {
         this.settings = settings;
+        this.dxvk = dxvk;
     }
 
     public string? ResolveGameDirectory()
@@ -261,6 +268,13 @@ public sealed class PatchService
 
     public string BuildLaunchOption(string gameDirectory) =>
         $"\"{Path.Combine(gameDirectory, settings.Current.LaunchScriptName)}\" %command%";
+
+    /// <summary>Reports whether the DXVK wrapper is present in the game folder.</summary>
+    public static DxvkState InspectDxvk(string gameDirectory) => DxvkInstaller.Inspect(gameDirectory);
+
+    public DxvkResult InstallDxvk(string gameDirectory) => dxvk.Install(gameDirectory);
+
+    public static DxvkResult RemoveDxvk(string gameDirectory) => DxvkInstaller.Remove(gameDirectory);
 }
 
 /// <summary>Outcome of building the hard-linked, patched staging tree.</summary>

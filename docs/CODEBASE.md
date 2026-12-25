@@ -47,12 +47,15 @@ Solution file: `LAAPatcher.slnx`.
 
 ```
 Core/                              # Shared, UI-free patching logic (no .csproj)
+├── Archive/
+│   └── TarArchive.cs              # streaming tar reader for the DXVK archive
 ├── Diagnostics/
 │   └── BoundedFileLogger.cs       # 10 MB-capped append-only log
 ├── Game/
 │   ├── SteamLocator.cs            # registry + libraryfolders.vdf discovery
 │   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
-│   └── GameTreeMirror.cs          # NTFS hard-link staging mirror
+│   ├── GameTreeMirror.cs          # NTFS hard-link staging mirror
+│   └── Dxvk.cs                    # DXVK wrapper install / inspect / remove
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
     ├── LAAPatcher.cs              # Inspect / Apply / Restore, .laabak backups
@@ -69,7 +72,7 @@ LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 ├── wwwroot/                       # Blazor UI (index.html, app.css, compiled app.js)
 └── Resources/                     # LAAPatcher.ico, app.manifest
 
-LAAPatcher.Desktop.Tests/          # MSTest suite for the PE layer
+LAAPatcher.Desktop.Tests/          # MSTest suite for the PE layer and DXVK
 └── JavaScript/                    # node --test suite for the compiled interop
 ```
 
@@ -216,6 +219,22 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   copies every `.laapatched` image back over its target before running `%*`.
   `BuildLaunchOption` returns the Steam launch-option string
   `"<game>\l4d2_laa.bat" %command%`.
+- `InspectDxvk` / `InstallDxvk` / `RemoveDxvk` — thin wrappers over
+  `DxvkInstaller`; the first and last are static.
+
+**`DxvkInstaller`** (`Core/Game/Dxvk.cs`) — installs DXVK's Direct3D 9 wrapper
+into the game folder. `Inspect` reports whether `d3d9.dll` and `dxvk.conf` are
+present; `Install` downloads `https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz`,
+gunzips it, pulls the single `x32/d3d9.dll` member out with `TarArchive` into a
+temp directory, copies it over `<game>\d3d9.dll` and writes `ConfText` to
+`<game>\dxvk.conf`. `Remove` deletes both files. The constructor takes an
+optional `Func<Stream>` archive factory, which is the seam the unit tests use to
+feed a synthetic archive instead of the network.
+
+**`TarArchive`** (`Core/Archive/TarArchive.cs`) — a minimal streaming tar reader
+used only by the DXVK installer. It handles ustar and GNU headers, `L` long-name
+members, the ustar prefix field, base-256 sizes and octal size fields, and writes
+only the requested member; every other member is skipped over.
 
 ### 5.4 The Blazor UI (`wwwroot`)
 
