@@ -13,9 +13,17 @@ public static class GameTreeMirror
     /// Recreates <paramref name="destination"/> as a hard-link mirror of <paramref name="source"/>,
     /// skipping the staging folder itself and any patcher artefacts.
     /// </summary>
-    public static void Build(string source, string destination, IEnumerable<string> skipRootEntries)
+    public static void Build(
+        string source,
+        string destination,
+        IEnumerable<string> skipRootEntries,
+        IProgress<PatchProgress>? progress = null)
     {
         HashSet<string> skipped = new(skipRootEntries, StringComparer.OrdinalIgnoreCase);
+        int total = CountFiles(source, skipped);
+        int completed = 0;
+
+        Report(progress, completed, total, string.Empty, "Mirroring files");
 
         if (Directory.Exists(destination))
         {
@@ -23,10 +31,43 @@ public static class GameTreeMirror
         }
 
         Directory.CreateDirectory(destination);
-        MirrorDirectory(source, destination, skipped);
+        completed = MirrorDirectory(source, destination, skipped, total, ref completed, progress);
     }
 
-    private static void MirrorDirectory(string source, string destination, HashSet<string> skipped)
+    private static int CountFiles(string source, HashSet<string> skipped)
+    {
+        if (!Directory.Exists(source))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (string directory in Directory.EnumerateDirectories(source))
+        {
+            if (!skipped.Contains(Path.GetFileName(directory)))
+            {
+                count += CountFiles(directory, skipped);
+            }
+        }
+
+        foreach (string file in Directory.EnumerateFiles(source))
+        {
+            if (!skipped.Contains(Path.GetFileName(file)))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static int MirrorDirectory(
+        string source,
+        string destination,
+        HashSet<string> skipped,
+        int total,
+        ref int completed,
+        IProgress<PatchProgress>? progress)
     {
         foreach (string directory in Directory.EnumerateDirectories(source))
         {
@@ -38,7 +79,7 @@ public static class GameTreeMirror
 
             string target = Path.Combine(destination, name);
             Directory.CreateDirectory(target);
-            MirrorDirectory(directory, target, skipped);
+            completed = MirrorDirectory(directory, target, skipped, total, ref completed, progress);
         }
 
         foreach (string file in Directory.EnumerateFiles(source))
@@ -50,6 +91,15 @@ public static class GameTreeMirror
             }
 
             File.CreateHardLink(Path.Combine(destination, name), file);
+            completed++;
+            Report(progress, completed, total, file, "Mirroring files");
         }
+
+        return completed;
+    }
+
+    private static void Report(IProgress<PatchProgress>? progress, int completed, int total, string current, string phase)
+    {
+        progress?.Report(new PatchProgress(completed, total, current, phase));
     }
 }

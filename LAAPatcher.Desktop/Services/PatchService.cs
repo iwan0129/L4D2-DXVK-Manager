@@ -79,13 +79,14 @@ public sealed class PatchService
     /// files are left untouched and only the staged copies are written; with it on the binary in
     /// place is patched and a <c>.laapatched</c> copy is kept for the launch script.
     /// </summary>
-    public PatchOutcome Apply(string gameDirectory, string path)
+    public PatchOutcome Apply(string gameDirectory, string path, IProgress<PatchProgress>? progress = null)
     {
         if (!settings.Current.ReplaceOriginals)
         {
             return ApplyStaged(gameDirectory, path);
         }
 
+        Report(progress, 0, 1, path, "Patching binary");
         PatchOutcome outcome = Core.Pe.LAAPatcher.Apply(path, settings.Current.KeepBackups);
         if (outcome.Changed)
         {
@@ -94,6 +95,7 @@ public sealed class PatchService
             File.Copy(path, PatchedSuffix(path), overwrite: true);
         }
 
+        Report(progress, 1, 1, path, "Patching binary");
         return outcome;
     }
 
@@ -120,19 +122,22 @@ public sealed class PatchService
     /// Rebuilds the hard-linked staging tree and writes the patched images into it, leaving every
     /// original game file untouched.
     /// </summary>
-    public StagingResult BuildStaging(string gameDirectory)
+    public StagingResult BuildStaging(string gameDirectory, IProgress<PatchProgress>? progress = null)
     {
         IReadOnlyList<string> targets = L4D2Targets.GetTargetPaths(gameDirectory);
-        GameTreeMirror.Build(gameDirectory, StagingDirectory(gameDirectory), [StagingFolderName]);
+        GameTreeMirror.Build(gameDirectory, StagingDirectory(gameDirectory), [StagingFolderName], progress);
 
         int patched = 0;
         List<string> problems = [];
+        int index = 0;
         foreach (string target in targets)
         {
             string staged = StagedPath(gameDirectory, target);
+            Report(progress, index + 1, targets.Count, target, "Patching staged binaries");
             if (!File.Exists(target))
             {
                 problems.Add($"{Path.GetFileName(target)}: source binary is missing.");
+                index++;
                 continue;
             }
 
@@ -150,9 +155,17 @@ public sealed class PatchService
             {
                 problems.Add($"{Path.GetFileName(staged)}: {outcome.Message}");
             }
+
+            index++;
         }
 
+        Report(progress, targets.Count, targets.Count, string.Empty, "Patching staged binaries");
         return new StagingResult(StagingDirectory(gameDirectory), patched, problems);
+    }
+
+    private static void Report(IProgress<PatchProgress>? progress, int completed, int total, string current, string phase)
+    {
+        progress?.Report(new PatchProgress(completed, total, current, phase));
     }
 
     public static bool StagingIsCurrent(string gameDirectory)
@@ -269,12 +282,19 @@ public sealed class PatchService
     public string BuildLaunchOption(string gameDirectory) =>
         $"\"{Path.Combine(gameDirectory, settings.Current.LaunchScriptName)}\" %command%";
 
-    /// <summary>Reports whether the DXVK wrapper is present in the game folder.</summary>
-    public static DxvkState InspectDxvk(string gameDirectory) => DxvkInstaller.Inspect(gameDirectory);
+    /// <summary>
+    /// The folder DXVK belongs in: the staged tree once a patch has been installed, otherwise the
+    /// game directory itself.
+    /// </summary>
+    public static string DxvkDirectory(string gameDirectory) =>
+        Directory.Exists(StagingDirectory(gameDirectory)) ? StagingDirectory(gameDirectory) : gameDirectory;
 
-    public DxvkResult InstallDxvk(string gameDirectory) => dxvk.Install(gameDirectory);
+    /// <summary>Reports whether the DXVK wrapper is present in the patch folder.</summary>
+    public static DxvkState InspectDxvk(string gameDirectory) => DxvkInstaller.Inspect(DxvkDirectory(gameDirectory));
 
-    public static DxvkResult RemoveDxvk(string gameDirectory) => DxvkInstaller.Remove(gameDirectory);
+    public DxvkResult InstallDxvk(string gameDirectory) => dxvk.Install(DxvkDirectory(gameDirectory));
+
+    public static DxvkResult RemoveDxvk(string gameDirectory) => DxvkInstaller.Remove(DxvkDirectory(gameDirectory));
 }
 
 /// <summary>Outcome of building the hard-linked, patched staging tree.</summary>

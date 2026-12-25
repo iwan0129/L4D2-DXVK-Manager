@@ -1,6 +1,13 @@
-﻿@using System.IO
+@using System.IO
 @inject PatchService Patches
 @inject IJSRuntime Js
+
+<ProgressOverlay Busy="@busy"
+                 Title="@busyTitle"
+                 Phase="@progressPhase"
+                 Completed="@progressCompleted"
+                 Total="@progressTotal"
+                 Current="@progressCurrent" />
 
 <h2>Game binaries</h2>
 
@@ -22,7 +29,7 @@ else
                 <div class="path">@target.Path</div>
                 <div class="muted">
                     @(target.Exists
-                        ? $"DllCharacteristics 0x{target.DllCharacteristics:X4} at 0x{target.DllCharacteristicsOffset:X} Â· {target.FileSize / 1024.0 / 1024.0:F1} MB"
+                        ? $"DllCharacteristics 0x{target.DllCharacteristics:X4} at 0x{target.DllCharacteristicsOffset:X} · {target.FileSize / 1024.0 / 1024.0:F1} MB"
                         : target.Error ?? "missing")
                 </div>
             </div>
@@ -39,7 +46,7 @@ else
     <div class="row" style="margin-top:12px">
         <button class="btn primary" disabled="@(busy || statuses.All(s => !s.Patchable))"
                 @onclick="PatchAll">Apply to all</button>
-        <button class="btn" disabled="@busy" @onclick="Refresh">Refresh</button>
+        <button class="btn" disabled="@busy" @onclick="RefreshAsync">Refresh</button>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -74,8 +81,8 @@ else
         <h2>DXVK</h2>
         <p class="muted">
             @(dxvkInstalled
-                ? "DXVK's d3d9.dll is installed next to left4dead2.exe."
-                : $"Installs the 32-bit DXVK d3d9.dll and a dxvk.conf next to left4dead2.exe.")
+                ? $"DXVK's d3d9.dll is installed in {DxvkFolder}."
+                : $"Installs the 32-bit DXVK d3d9.dll and a dxvk.conf into {DxvkFolder}.")
         </p>
         <div class="row">
             <span class="badge @(dxvkInstalled ? "ok" : "warn")">@(dxvkInstalled ? "installed" : "not installed")</span>
@@ -100,10 +107,70 @@ else
     private bool busy;
     private bool staged;
     private bool replaceOriginals;
+
+    private string busyTitle = "Working...";
+    private string progressPhase = string.Empty;
+    private string progressCurrent = string.Empty;
+    private int progressCompleted;
+    private int progressTotal;
+
+    /// <summary>
+    /// Runs <paramref name="work"/> off the UI thread and reports its progress back on the
+    /// renderer's synchronization context so the overlay can update.
+    /// </summary>
+    private async Task RunAsync(string title, Func<IProgress<PatchProgress>, Task> work, bool refresh = true)
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        busy = true;
+        busyTitle = title;
+        progressPhase = string.Empty;
+        progressCurrent = string.Empty;
+        progressCompleted = 0;
+        progressTotal = 0;
+        StateHasChanged();
+
+        try
+        {
+            var progress = new Progress<PatchProgress>(p =>
+            {
+                progressPhase = p.Phase;
+                progressCurrent = p.Current;
+                progressCompleted = p.Completed;
+                progressTotal = p.Total;
+                InvokeAsync(StateHasChanged);
+            });
+
+            await Task.Run(() => work(progress));
+        }
+        finally
+        {
+            busy = false;
+            progressPhase = string.Empty;
+            progressCurrent = string.Empty;
+            progressCompleted = 0;
+            progressTotal = 0;
+            if (refresh)
+            {
+                Refresh();
+            }
+        }
+    }
     private string launchArguments = string.Empty;
     private bool dxvkInstalled;
 
-    protected override void OnInitialized() => Refresh();
+    /// <summary>Where DXVK lands: the patched tree when one exists, otherwise the game folder.</summary>
+    private string DxvkFolder =>
+        gameDirectory is null
+            ? "the game folder"
+            : Path.GetFileName(PatchService.DxvkDirectory(gameDirectory)) is PatchService.StagingFolderName
+                ? PatchService.StagingFolderName
+                : "the game folder";
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
 
     private void Refresh()
     {
@@ -113,6 +180,15 @@ else
         replaceOriginals = Patches.ReplaceOriginals;
         launchArguments = Patches.LaunchArguments;
         dxvkInstalled = gameDirectory is not null && PatchService.InspectDxvk(gameDirectory).Installed;
+    }
+
+    private async Task RefreshAsync()
+    {
+        await RunAsync("Refreshing", _ =>
+        {
+            Refresh();
+            return Task.CompletedTask;
+        }, refresh: false);
     }
 
     private void SetReplaceOriginals(bool value)
@@ -140,127 +216,145 @@ else
         AppendMessage($"Loaded Steam launch options: {steam}");
     }
 
-    private void Rebuild()
+    private Task Rebuild()
     {
         if (gameDirectory is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        busy = true;
-        try
+        string? dir = gameDirectory;
+        if (dir is null)
         {
-            StagingResult result = Patches.BuildStaging(gameDirectory);
+            return Task.CompletedTask;
+        }
+        return RunAsync("Building patched tree", async progress =>
+        {
+            StagingResult result = await Task.Run(() => Patches.BuildStaging(dir, progress));
             AppendMessage($"Staged tree: {result.Patched} binar{(result.Patched == 1 ? "y" : "ies")} patched in {result.Directory}.");
             foreach (string problem in result.Problems)
             {
                 AppendMessage(problem);
             }
-        }
-        finally
-        {
-            busy = false;
-            Refresh();
-        }
+        });
     }
 
-    private void Launch()
+    private Task Launch()
     {
         if (gameDirectory is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        busy = true;
-        try
+        string? dir = gameDirectory;
+        if (dir is null)
         {
-            LaunchResult result = Patches.LaunchPatched(gameDirectory);
+            return Task.CompletedTask;
+        }
+        return RunAsync("Launching game", async progress =>
+        {
+            progress.Report(new PatchProgress(0, 1, string.Empty, "Starting patched executable"));
+            LaunchResult result = await Task.Run(() => Patches.LaunchPatched(dir));
+            progress.Report(new PatchProgress(1, 1, string.Empty, "Starting patched executable"));
             AppendMessage(result.Message);
-        }
-        finally
-        {
-            busy = false;
-            Refresh();
-        }
+        });
     }
 
-    private void PatchOne(string path)
+    private Task PatchOne(string path)
     {
         if (gameDirectory is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        busy = true;
-        try
+        string? dir = gameDirectory;
+        if (dir is null)
         {
-            Append(Patches.Apply(gameDirectory, path));
+            return Task.CompletedTask;
         }
-        finally
+        return RunAsync("Patching binary", async progress =>
         {
-            busy = false;
-            Refresh();
-        }
+            PatchOutcome outcome = await Task.Run(() => Patches.Apply(dir, path, progress));
+            Append(outcome);
+        });
     }
 
-    private void PatchAll()
+    /// <summary>
+    /// Patches every patchable binary. In folder mode the patched tree is built first when it is
+    /// missing, so "Apply to all" behaves like "Build patched tree" and then patches the copies.
+    /// </summary>
+    private Task PatchAll()
     {
         if (gameDirectory is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        busy = true;
-        try
+        string? dir = gameDirectory;
+        if (dir is null)
         {
-            foreach (PeTargetStatus target in statuses.Where(s => s.Patchable))
+            return Task.CompletedTask;
+        }
+        bool replace = replaceOriginals;
+        PeTargetStatus[] targets = statuses.Where(s => s.Patchable).ToArray();
+
+        return RunAsync("Patching binaries", async progress =>
+        {
+            if (!replace)
             {
-                Append(Patches.Apply(gameDirectory, target.Path));
+                await Task.Run(() => Patches.BuildStaging(dir, progress));
             }
-        }
-        finally
-        {
-            busy = false;
-            Refresh();
-        }
+
+            int index = 0;
+            foreach (PeTargetStatus target in targets)
+            {
+                PatchOutcome outcome = await Task.Run(() => Patches.Apply(dir, target.Path, progress));
+                Append(outcome);
+                index++;
+            }
+        });
     }
 
-    private void InstallDxvk()
+    private Task InstallDxvk()
     {
         if (gameDirectory is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        busy = true;
-        try
+        string? dir = gameDirectory;
+        if (dir is null)
         {
-            AppendMessage(Patches.InstallDxvk(gameDirectory).Message);
+            return Task.CompletedTask;
         }
-        finally
+        return RunAsync("Installing DXVK", async progress =>
         {
-            busy = false;
-            Refresh();
-        }
+            progress.Report(new PatchProgress(0, 1, string.Empty, "Downloading DXVK 3.2.1"));
+            DxvkResult result = await Task.Run(() => Patches.InstallDxvk(dir));
+            progress.Report(new PatchProgress(1, 1, string.Empty, "Installing DXVK"));
+            AppendMessage(result.Message);
+        });
     }
 
-    private void RemoveDxvk()
+    private Task RemoveDxvk()
     {
         if (gameDirectory is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        busy = true;
-        try
+        string? dir = gameDirectory;
+        if (dir is null)
         {
-            AppendMessage(PatchService.RemoveDxvk(gameDirectory).Message);
+            return Task.CompletedTask;
         }
-        finally
+        return RunAsync("Removing DXVK", async progress =>
         {
-            busy = false;
-            Refresh();
-        }
+            progress.Report(new PatchProgress(0, 1, string.Empty, "Removing DXVK"));
+            DxvkResult result = await Task.Run(() => PatchService.RemoveDxvk(dir));
+            progress.Report(new PatchProgress(1, 1, string.Empty, "Removing DXVK"));
+            AppendMessage(result.Message);
+        });
     }
 
     private void AppendMessage(string message) => log += $"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}";

@@ -59,11 +59,17 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   launch arguments (default `-noms -steam`).
 - **DXVK** — downloads the [DXVK 3.2.1](https://github.com/doitsujin/dxvk/releases)
   release archive, extracts only the 32-bit `x32/d3d9.dll` wrapper (the game is
-  32-bit) next to `left4dead2.exe`, and writes a `dxvk.conf` beside it with
-  `d3d9.maxFrameLatency = 1`, `d3d9.textureMemory = 1024`,
+  32-bit) into the patch folder — `.laapatched` when a patched tree exists,
+  otherwise the game folder next to `left4dead2.exe` — and writes a `dxvk.conf`
+  beside it with `d3d9.maxFrameLatency = 1`, `d3d9.textureMemory = 1024`,
   `d3d9.forceSwapchainMSAA = 2`, `dxvk.enableNvLowLatency2 = True` and
   `d3d9.adapterGroups = True`. The Patch tab shows whether DXVK is already
   installed and offers Install/Remove; Remove deletes both files.
+- **Responsive UI** — every long operation (building the patched tree, patching
+  binaries, launching, DXVK install/remove, refresh) runs off the UI thread and
+  shows a progress overlay with the current phase, percentage and file.
+  "Apply to all" builds the patched tree first when the folder variant is in
+  use, so every copy is handled consistently.
 - **Settings persistence** — game override, backups, launch script name,
   launch arguments, replace-originals mode and window geometry are stored in
   `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`.
@@ -116,7 +122,8 @@ LAAPatcher.slnx
 │   │   ├── SteamLocator.cs    # registry + libraryfolders.vdf discovery
 │   │   ├── L4D2Targets.cs     # AppID 550, target binary list
 │   │   ├── GameTreeMirror.cs  # NTFS hard-link staging mirror
-│   │   └── Dxvk.cs            # DXVK download/extract/remove for the game folder
+│   │   ├── PatchProgress.cs   # progress record reported during staging/patching
+│   │   └── Dxvk.cs            # DXVK download/extract/remove for the patch folder
 │   └── Diagnostics/
 │       └── BoundedFileLogger.cs
 ├── LAAPatcher.Desktop/        # WPF shell + Blazor WebView UI

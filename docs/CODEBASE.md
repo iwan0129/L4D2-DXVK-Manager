@@ -54,7 +54,8 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 ├── Game/
 │   ├── SteamLocator.cs            # registry + libraryfolders.vdf discovery
 │   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
-│   ├── GameTreeMirror.cs          # NTFS hard-link staging mirror
+│   ├── GameTreeMirror.cs          # NTFS hard-link staging mirror, progress-aware
+│   ├── PatchProgress.cs           # progress record for staging and patching
 │   └── Dxvk.cs                    # DXVK wrapper install / inspect / remove
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
@@ -219,15 +220,20 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   copies every `.laapatched` image back over its target before running `%*`.
   `BuildLaunchOption` returns the Steam launch-option string
   `"<game>\l4d2_laa.bat" %command%`.
+- `DxvkDirectory` — resolves where DXVK belongs: `.laapatched` when a patched
+  tree exists, otherwise the game folder.
 - `InspectDxvk` / `InstallDxvk` / `RemoveDxvk` — thin wrappers over
-  `DxvkInstaller`; the first and last are static.
+  `DxvkInstaller`, all routed through `DxvkDirectory`; the first and last are
+  static.
+- `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
+  `IProgress<PatchProgress>` so the UI can report phase, count and current file.
 
 **`DxvkInstaller`** (`Core/Game/Dxvk.cs`) — installs DXVK's Direct3D 9 wrapper
-into the game folder. `Inspect` reports whether `d3d9.dll` and `dxvk.conf` are
+into the patch folder. `Inspect` reports whether `d3d9.dll` and `dxvk.conf` are
 present; `Install` downloads `https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz`,
 gunzips it, pulls the single `x32/d3d9.dll` member out with `TarArchive` into a
-temp directory, copies it over `<game>\d3d9.dll` and writes `ConfText` to
-`<game>\dxvk.conf`. `Remove` deletes both files. The constructor takes an
+temp directory, copies it over `<dir>\d3d9.dll` and writes `ConfText` to
+`<dir>\dxvk.conf`. `Remove` deletes both files. The constructor takes an
 optional `Func<Stream>` archive factory, which is the seam the unit tests use to
 feed a synthetic archive instead of the network.
 
@@ -248,6 +254,14 @@ runs `npm run build`). `Scripts/app.ts` exposes the `window.laaPatcher` interop
 surface and is covered by `LAAPatcher.Desktop.Tests/JavaScript` (run with
 `npm test`). The UI is otherwise pure Blazor — all logic lives in the C#
 services.
+
+Every long operation goes through `PatchTab.RunAsync`, which sets a `busy` flag,
+runs the work on `Task.Run`, and marshals `PatchProgress` reports back with
+`InvokeAsync(StateHasChanged)`. `ProgressOverlay.razor` renders the blocking
+overlay (phase, percentage, current file) driven by those values, styled by the
+`.progress-overlay` / `.progress-track` / `.progress-fill` rules in `app.css`.
+`PatchAll` builds the staged tree first when `ReplaceOriginals` is off, so
+"Apply to all" and "Build patched tree" stay consistent.
 
 ---
 
