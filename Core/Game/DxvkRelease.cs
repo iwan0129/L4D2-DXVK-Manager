@@ -2,7 +2,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-namespace LAAPatcher.Core.Game;
+namespace DxvkManager.Core.Game;
 
 /// <summary>
 /// Resolves the DXVK release the installer downloads. The newest published release is preferred;

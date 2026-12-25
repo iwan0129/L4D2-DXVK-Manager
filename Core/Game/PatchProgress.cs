@@ -1,4 +1,4 @@
-namespace LAAPatcher.Core.Game;
+namespace DxvkManager.Core.Game;
 
 /// <summary>
 /// Progress for a staged-tree build or an in-place patch run. <see cref="Total"/> is 0 when the

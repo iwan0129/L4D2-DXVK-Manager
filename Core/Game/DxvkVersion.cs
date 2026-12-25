@@ -1,4 +1,4 @@
-namespace LAAPatcher.Core.Game;
+namespace DxvkManager.Core.Game;
 
 /// <summary>
 /// Compares dotted DXVK version strings numerically, component by component, so an installed

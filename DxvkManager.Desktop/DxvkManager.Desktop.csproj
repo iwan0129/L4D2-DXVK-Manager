@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows10.0.17763.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>DxvkManager</AssemblyName>
+    <Version>1.0.0</Version>
+    <RootNamespace>DxvkManager.Desktop</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <ApplicationIcon>Resources\DxvkManager.ico</ApplicationIcon>
+    <ApplicationManifest>Resources\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.WindowsForms" />
+    <InternalsVisibleTo Include="DxvkManager.Desktop.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="BuildTypeScript"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Install-TypeScript.ps1&quot;"
+          Condition="!Exists('$(MSBuildProjectDirectory)\node_modules\typescript\bin\tsc')" />
+    <Exec Command="npm run build --prefix &quot;$(MSBuildProjectDirectory)&quot;"
+          Condition="Exists('$(MSBuildProjectDirectory)\node_modules\typescript\bin\tsc')" />
+    <ItemGroup>
+      <_TsOutput Include="wwwroot\*.js" />
+      <_TsOutput Include="wwwroot\*.js.map" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_TsOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <ItemGroup>
+    <Content Remove="wwwroot\index.html" />
+    <Content Include="wwwroot\index.html"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Remove="wwwroot\app.css" />
+    <Content Include="wwwroot\app.css"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Remove="wwwroot\*.js" />
+    <Content Include="wwwroot\*.js"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Remove="wwwroot\*.js.map" />
+    <Content Include="wwwroot\*.js.map"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="package.json;package-lock.json;tsconfig.json"
+             CopyToPublishDirectory="Never" />
+    <None Remove="Resources\DxvkManager.ico" />
+    <Resource Include="Resources\DxvkManager.ico" />
+  </ItemGroup>
+
+</Project>

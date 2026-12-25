@@ -1,7 +1,7 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 
-namespace LAAPatcher.Core.Archive;
+namespace DxvkManager.Core.Archive;
 
 /// <summary>
 /// Minimal reader for the tar stream inside a DXVK release archive. Only the member the

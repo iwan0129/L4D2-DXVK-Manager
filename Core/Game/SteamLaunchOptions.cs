@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace LAAPatcher.Core.Game;
+namespace DxvkManager.Core.Game;
 
 /// <summary>
 /// Reads the per-game launch options the user configured in Steam from its

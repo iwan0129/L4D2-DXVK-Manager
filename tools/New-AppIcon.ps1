@@ -1,5 +1,5 @@
 <#
-Regenerates LAAPatcher.Desktop\Resources\DxvkManager.ico from the square source
+Regenerates DxvkManager.Desktop\Resources\DxvkManager.ico from the square source
 PNG. The ICO carries 32-bit BMP entries (with the required AND mask) for every
 size, which every Windows shell version renders, unlike PNG-compressed entries.
 #>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DxvkManager.Desktop/DxvkManager.Desktop.csproj" />
+  <Project Path="DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj" />
+</Solution>

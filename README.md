@@ -3,7 +3,7 @@
 [![CI](https://github.com/iwan0129/L4D2-DXVK-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-DXVK-Manager/actions/workflows/ci.yml)
 
 <p align="center">
-  <img src="LAAPatcher.Desktop/Resources/DxvkManager.png" alt="L4D2 DXVK Manager logo" width="144">
+  <img src="DxvkManager.Desktop/Resources/DxvkManager.png" alt="L4D2 DXVK Manager logo" width="144">
 </p>
 
 <p align="center">
@@ -110,20 +110,20 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 ## Build
 
 ```powershell
-dotnet restore LAAPatcher.slnx
-dotnet build LAAPatcher.Desktop/LAAPatcher.Desktop.csproj --configuration Release
+dotnet restore DxvkManager.slnx
+dotnet build DxvkManager.Desktop/DxvkManager.Desktop.csproj --configuration Release
 ```
 
 ## Run
 
 ```powershell
-dotnet run --project LAAPatcher.Desktop/LAAPatcher.Desktop.csproj
+dotnet run --project DxvkManager.Desktop/DxvkManager.Desktop.csproj
 ```
 
 ## Publish
 
 ```powershell
-dotnet publish LAAPatcher.Desktop/LAAPatcher.Desktop.csproj `
+dotnet publish DxvkManager.Desktop/DxvkManager.Desktop.csproj `
   --configuration Release --runtime win-x64 --self-contained true `
   --output publish
 ```
@@ -134,11 +134,11 @@ The app publishes as a single self-contained executable
 ## Architecture
 
 ```
-LAAPatcher.slnx
+DxvkManager.slnx
 ├── Core/                      # patching logic, no WPF/Blazor dependencies
 │   ├── Pe/
 │   │   ├── PeImage.cs         # PE parsing + DllCharacteristics flag editing
-│   │   ├── LAAPatcher.cs      # Inspect / Apply / Restore with .laabak backups
+│   │   ├── DxvkManager.cs      # Inspect / Apply / Restore with .laabak backups
 │   │   └── PeTargetStatus.cs  # per-binary state record
 │   ├── Archive/
 │   │   └── TarArchive.cs      # minimal tar reader for the DXVK release archive
@@ -153,7 +153,7 @@ LAAPatcher.slnx
 │   │   └── DxvkVersion.cs     # dotted-version compare used by the downgrade guard
 │   └── Diagnostics/
 │       └── BoundedFileLogger.cs
-├── LAAPatcher.Desktop/        # WPF shell + Blazor WebView UI
+├── DxvkManager.Desktop/        # WPF shell + Blazor WebView UI
 │   ├── Services/
 │   │   ├── PatchService.cs    # staging, launch script, launch, restore
 │   │   └── SettingsService.cs # persisted PatcherSettings
@@ -161,7 +161,7 @@ LAAPatcher.slnx
 │   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
 │   ├── Scripts/app.ts         # TypeScript interop source (compiled to wwwroot)
 │   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)
-└── LAAPatcher.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
+└── DxvkManager.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
 ```
 
 Key design decisions:
@@ -201,8 +201,8 @@ Settings are stored in `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`:
 ## Testing
 
 ```powershell
-dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj
-npm test --prefix LAAPatcher.Desktop   # TypeScript interop tests (node --test)
+dotnet test DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj
+npm test --prefix DxvkManager.Desktop   # TypeScript interop tests (node --test)
 ```
 
 The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and

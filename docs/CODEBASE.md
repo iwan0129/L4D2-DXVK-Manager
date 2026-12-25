@@ -14,7 +14,7 @@ the patching pipeline flows, and how the desktop application is wired together.
 - [2. Solution layout](#2-solution-layout)
 - [3. The PE patching layer](#3-the-pe-patching-layer-corepe)
 - [4. Game discovery and staging](#4-game-discovery-and-staging-coregame)
-- [5. The desktop application](#5-the-desktop-application-laapatcherdesktop)
+- [5. The desktop application](#5-the-desktop-application-dxvkmangerdesktop)
   - [5.1 Startup & single instance](#51-startup--single-instance-appxamlcs)
   - [5.2 The window chrome](#52-the-window-chrome-mainwindowxamlcs)
   - [5.3 Services](#53-services-services)
@@ -22,7 +22,7 @@ the patching pipeline flows, and how the desktop application is wired together.
 - [6. End-to-end patch flow](#6-end-to-end-patch-flow)
 - [7. Notable design decisions](#7-notable-design-decisions)
 - [8. Build, run, test](#8-build-run-test)
-- [9. Testing](#9-testing-laapatcherdesktop-tests)
+- [9. Testing](#9-testing-dxvkmangerdesktop-tests)
 
 ## 1. Overview
 
@@ -43,7 +43,7 @@ the game folder and `%LOCALAPPDATA%` are user-writable in the normal case.
 
 ## 2. Solution layout
 
-Solution file: `LAAPatcher.slnx`.
+Solution file: `DxvkManager.slnx`.
 
 ```
 Core/                              # Shared, UI-free patching logic (no .csproj)
@@ -62,10 +62,10 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 │   └── DxvkVersion.cs             # dotted-version comparison for the downgrade guard
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
-    ├── LAAPatcher.cs              # Inspect / Apply / Restore, .laabak backups
+    ├── LaaPatcher.cs               # Inspect / Apply / Restore, .laabak backups
     └── PeTargetStatus.cs          # per-binary state record
 
-LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinExe)
+DxvkManager.Desktop/                # WPF + Blazor WebView host application (WinExe)
 ├── Services/
 │   ├── PatchService.cs            # staging, launch script, launch, restore
 │   └── SettingsService.cs         # persisted PatcherSettings JSON
@@ -77,7 +77,7 @@ LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 ├── wwwroot/                       # Blazor UI (index.html, app.css, compiled app.js)
 └── Resources/                     # DxvkManager.ico, app.manifest
 
-LAAPatcher.Desktop.Tests/          # MSTest suite for the PE layer and DXVK
+DxvkManager.Desktop.Tests/          # MSTest suite for the PE layer and DXVK
 └── JavaScript/                    # node --test suite for the compiled interop
 ```
 
@@ -85,9 +85,9 @@ Key project facts:
 
 - **`Core`** has no project file — it is a folder of C# sources compiled directly
   into the desktop app (`<Compile Include="..\Core\**\*.cs" Link="Core\..." />` in
-  `LAAPatcher.Desktop.csproj`) and referenced by the test project the same way. It
+  `DxvkManager.Desktop.csproj`) and referenced by the test project the same way. It
   depends on nothing but the BCL and `Microsoft.Win32` (registry).
-- **`LAAPatcher.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
+- **`DxvkManager.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
   single self-contained `win-x64` executable, and exposes internals to the tests
   via `InternalsVisibleTo`.
 - **`Directory.Packages.props`** centralises package versions; **`NuGet.Config`**
@@ -111,7 +111,7 @@ Parses a PE image in memory and exposes the one field that matters:
   `false` when the flag is already set (idempotency), and produces the patched
   byte array without touching the file.
 
-### 3.2 `LAAPatcher.cs`
+### 3.2 `LaaPatcher.cs`
 
 File-level operations built on `PeImage`:
 
@@ -170,11 +170,11 @@ tree cost directory entries instead of gigabytes.
 
 ---
 
-## 5. The desktop application (`LAAPatcher.Desktop`)
+## 5. The desktop application (`DxvkManager.Desktop`)
 
 ### 5.1 Startup & single instance (`App.xaml.cs`)
 
-- A per-user named `Mutex` (`LAAPatcher.<domain>.<user>`) enforces a single
+- A per-user named `Mutex` (`DxvkManager.<domain>.<user>`) enforces a single
   instance; a second launch logs and exits.
 - Registers `AddWindowsFormsBlazorWebView`, then `PatchService` and
   `SettingsService` as singletons, loads settings, and shows `MainWindow`.
@@ -303,7 +303,7 @@ when its path equals the requested path or ends with it, so the
 `Scripts/app.ts` via the `BuildTypeScript` MSBuild target (which bootstraps
 Node.js through `Install-TypeScript.ps1` when `node_modules` is missing, then
 runs `npm run build`). `Scripts/app.ts` exposes the `window.laaPatcher` interop
-surface and is covered by `LAAPatcher.Desktop.Tests/JavaScript` (run with
+surface and is covered by `DxvkManager.Desktop.Tests/JavaScript` (run with
 `npm test`). The UI is otherwise pure Blazor — all logic lives in the C#
 services.
 
@@ -364,10 +364,10 @@ instead of starting an unpatched process. `LoadSteamArguments` fills the launch-
 ## 8. Build, run, test
 
 ```powershell
-dotnet restore LAAPatcher.slnx
-dotnet build LAAPatcher.Desktop/LAAPatcher.Desktop.csproj --configuration Release
-dotnet run --project LAAPatcher.Desktop/LAAPatcher.Desktop.csproj
-dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj
+dotnet restore DxvkManager.slnx
+dotnet build DxvkManager.Desktop/DxvkManager.Desktop.csproj --configuration Release
+dotnet run --project DxvkManager.Desktop/DxvkManager.Desktop.csproj
+dotnet test DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
@@ -375,7 +375,7 @@ CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
 (`.github/workflows/release.yml`) publish a self-contained `win-x64` zip on `v*`
 tags.
 
-## 9. Testing (`LAAPatcher.Desktop.Tests`)
+## 9. Testing (`DxvkManager.Desktop.Tests`)
 
 `PePatchTests.cs` builds synthetic 512-byte PE images and covers:
 

@@ -1,0 +1,13 @@
+{
+  "name": "l4d2-dxvk-manager-desktop",
+  "private": true,
+  "description": "TypeScript interop assets for the L4D2 DXVK Manager desktop app.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test ../DxvkManager.Desktop.Tests/JavaScript/*.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}

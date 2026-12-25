@@ -1,4 +1,4 @@
-namespace LAAPatcher.Core.Pe;
+namespace DxvkManager.Core.Pe;
 
 /// <summary>What the patcher found for one target binary before touching it.</summary>
 public sealed record PeTargetStatus

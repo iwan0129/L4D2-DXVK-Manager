@@ -2,9 +2,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Text;
-using LAAPatcher.Core.Archive;
+using DxvkManager.Core.Archive;
 
-namespace LAAPatcher.Core.Game;
+namespace DxvkManager.Core.Game;
 
 /// <summary>
 /// Installs DXVK's Direct3D 9 wrapper into the Left 4 Dead 2 folder. The game is 32-bit, so only
