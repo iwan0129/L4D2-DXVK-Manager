@@ -38,7 +38,16 @@ public sealed class PatchService
 
     public string LaunchArguments => settings.Current.LaunchArguments;
 
+    public void SetLaunchArguments(string arguments) => settings.SetLaunchArguments(arguments);
+
     public void SetReplaceOriginals(bool replace) => settings.SetReplaceOriginals(replace);
+
+    /// <summary>Returns the launch options Steam has stored for Left 4 Dead 2, or null when none are set.</summary>
+    public static string? SteamLaunchArguments()
+    {
+        string? installPath = SteamLocator.InstallPathFromRegistry();
+        return installPath is null ? null : SteamLaunchOptions.Read(installPath, L4D2Targets.AppId);
+    }
 
     /// <summary>
     /// Reports the state of the binaries the game would actually run: the staged copies when the
@@ -174,6 +183,11 @@ public sealed class PatchService
         }
 
         string args = string.IsNullOrWhiteSpace(arguments) ? settings.Current.LaunchArguments : arguments;
+        if (string.IsNullOrWhiteSpace(args))
+        {
+            // Fall back to the launch options the user configured in Steam itself.
+            args = SteamLaunchArguments() ?? string.Empty;
+        }
         try
         {
             ProcessStartInfo start = new(exe)

@@ -59,8 +59,14 @@ else
                    @onchange="e => SetReplaceOriginals(e.Value is true)" />
             Replace the original binaries instead of using the patched tree
         </label>
+        <div class="row" style="margin-top:10px">
+            <input class="input" style="flex:1" value="@launchArguments" placeholder="Launch arguments"
+                   disabled="@busy"
+                   @onchange="e => SetLaunchArguments(e.Value as string)" />
+            <button class="btn" disabled="@busy" @onclick="LoadSteamArguments">Load Steam options</button>
+        </div>
         <div class="muted" style="margin-top:6px">
-            Arguments: <code>@launchArguments</code>
+            Uses these arguments when launching; empty falls back to the options set in Steam.
         </div>
     </div>
 }
@@ -97,6 +103,25 @@ else
     {
         Patches.SetReplaceOriginals(value);
         Refresh();
+    }
+
+    private void SetLaunchArguments(string? value)
+    {
+        Patches.SetLaunchArguments(value ?? string.Empty);
+        launchArguments = Patches.LaunchArguments;
+    }
+
+    private void LoadSteamArguments()
+    {
+        string? steam = PatchService.SteamLaunchArguments();
+        if (string.IsNullOrWhiteSpace(steam))
+        {
+            AppendMessage("No Steam launch options found for Left 4 Dead 2.");
+            return;
+        }
+
+        SetLaunchArguments(steam);
+        AppendMessage($"Loaded Steam launch options: {steam}");
     }
 
     private void Rebuild()
