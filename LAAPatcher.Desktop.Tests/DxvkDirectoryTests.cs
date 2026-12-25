@@ -9,7 +9,7 @@ namespace LAAPatcher.Desktop.Tests;
 public class DxvkDirectoryTests
 {
     [TestMethod]
-    public void DxvkDirectory_UsesTheGameFolder_WhenNoPatchTreeExists()
+    public void DxvkDirectoryUsesTheGameFolderWhenNoPatchTreeExists()
     {
         string game = Path.Combine(Path.GetTempPath(), "laa-dxvk-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(game);
@@ -25,7 +25,7 @@ public class DxvkDirectoryTests
     }
 
     [TestMethod]
-    public void DxvkDirectory_UsesThePatchedTree_WhenAPatchIsInstalled()
+    public void DxvkDirectoryUsesThePatchedTreeWhenAPatchIsInstalled()
     {
         string game = Path.Combine(Path.GetTempPath(), "laa-dxvk-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(game, PatchService.StagingFolderName));

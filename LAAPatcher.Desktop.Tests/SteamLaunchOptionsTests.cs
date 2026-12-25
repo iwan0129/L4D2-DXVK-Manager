@@ -8,7 +8,7 @@ namespace LAAPatcher.Desktop.Tests;
 public class SteamLaunchOptionsTests
 {
     [TestMethod]
-    public void Read_ReturnsLaunchOptions_ForMatchingAppNode()
+    public void ReadReturnsLaunchOptionsForMatchingAppNode()
     {
         string install = CreateInstall("-novid -nojoy +mat_motion_blur_percent_of_screen_max 0");
         string? result = SteamLaunchOptions.Read(install, 550);
@@ -16,14 +16,14 @@ public class SteamLaunchOptionsTests
     }
 
     [TestMethod]
-    public void Read_ReturnsNull_WhenAppNodeAbsent()
+    public void ReadReturnsNullWhenAppNodeAbsent()
     {
         string install = CreateInstall("-novid");
         Assert.IsNull(SteamLaunchOptions.Read(install, 730));
     }
 
     [TestMethod]
-    public void Read_IgnoresLaunchOptions_OtherApps()
+    public void ReadIgnoresLaunchOptionsOtherApps()
     {
         string install = Path.Combine(Path.GetTempPath(), "laa-steam-" + Guid.NewGuid().ToString("N"));
         string userConfig = Path.Combine(install, "userdata", "123", "config");

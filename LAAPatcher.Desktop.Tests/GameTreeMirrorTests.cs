@@ -8,7 +8,7 @@ namespace LAAPatcher.Desktop.Tests;
 public class GameTreeMirrorTests
 {
     [TestMethod]
-    public void Build_ReportsProgressForEachMirroredFile()
+    public void BuildReportsProgressForEachMirroredFile()
     {
         string source = CreateTree(("a.dll", "a"), ("sub/b.dll", "b"));
         string destination = Path.Combine(Path.GetTempPath(), "laa-mirror-" + Guid.NewGuid().ToString("N"));
@@ -16,22 +16,12 @@ public class GameTreeMirrorTests
 
         try
         {
-            GameTreeMirror.Build(source, destination, [".laapatched"], new Progress<PatchProgress>(p =>
-            {
-                lock (reports)
-                {
-                    reports.Add(p);
-                }
-            }));
+            GameTreeMirror.Build(source, destination, [".laapatched"], new CollectingProgress(reports));
 
-            PatchProgress[] snapshot;
-            lock (reports)
-            {
-                snapshot = reports.ToArray();
-            }
-
-            Assert.AreEqual(2, snapshot[^1].Completed);
-            Assert.AreEqual(2, snapshot[^1].Total);
+            PatchProgress snapshot = reports[^1];
+            Assert.AreEqual(3, reports.Count, "one report before the mirror plus one per mirrored file");
+            Assert.AreEqual(2, snapshot.Completed);
+            Assert.AreEqual(2, snapshot.Total);
             Assert.IsTrue(File.Exists(Path.Combine(destination, "a.dll")));
             Assert.IsTrue(File.Exists(Path.Combine(destination, "sub", "b.dll")));
         }
@@ -46,7 +36,7 @@ public class GameTreeMirrorTests
     }
 
     [TestMethod]
-    public void Build_SkipsTheStagingFolder()
+    public void BuildSkipsTheStagingFolder()
     {
         string source = CreateTree(("a.dll", "a"), (".laapatched/stale.dll", "stale"));
         string destination = Path.Combine(Path.GetTempPath(), "laa-mirror-" + Guid.NewGuid().ToString("N"));

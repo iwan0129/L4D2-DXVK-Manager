@@ -90,6 +90,8 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`.
 - **Bounded logging** — a 10 MB-capped log file in the data directory, trimmed
   instead of growing unbounded.
+- **About tab** — an in-app summary of what the patcher does (LAA patching,
+  patched tree, DXVK, launch handling, Steam options) plus the running version.
 
 ## Requirements
 
@@ -148,7 +150,7 @@ LAAPatcher.slnx
 │   ├── Services/
 │   │   ├── PatchService.cs    # staging, launch script, launch, restore
 │   │   └── SettingsService.cs # persisted PatcherSettings
-│   ├── Components/            # Home, PatchTab, LaunchOptionTab, ProgressOverlay
+│   ├── Components/            # Home, PatchTab, LaunchOptionTab, AboutTab, ProgressOverlay
 │   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
 │   ├── Scripts/app.ts         # TypeScript interop source (compiled to wwwroot)
 │   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)

@@ -1,0 +1,47 @@
+@page "/about"
+
+<h2>About</h2>
+
+<p class="muted">
+    L4D2 LAA Patcher sets the Large Address Aware flag on the Left 4 Dead 2 executables so the
+    game can address more than 2 GB of memory, and keeps the patch in place across Steam
+    "verify integrity" runs.
+</p>
+
+<div class="card">
+    <h2>What it does</h2>
+    <p class="muted">
+        <strong>Patch.</strong> Applies the LAA flag to every supported binary, either in place with
+        <code>.laabak</code> backups or into a hard-linked <code>.laapatched</code> tree that leaves
+        the originals untouched. Long operations run off the UI thread and report phase, percentage
+        and current file through the progress overlay.
+    </p>
+    <p class="muted">
+        <strong>Launch.</strong> Runs the patched executable once a valid patch exists; the button
+        stays disabled and re-validates on click otherwise.
+    </p>
+    <p class="muted">
+        <strong>DXVK.</strong> Installs the 32-bit <code>d3d9.dll</code> wrapper and a tuned
+        <code>dxvk.conf</code> into <code>.laapatched</code>, or next to <code>left4dead2.exe</code>
+        when no patched tree exists. The newest published DXVK release is resolved from the GitHub
+        releases API, with a pinned fallback when the lookup fails, and an installed version marker
+        prevents downgrades.
+    </p>
+    <p class="muted">
+        <strong>Steam launch options.</strong> Reads the options Steam stores for AppID 550 so the
+        launch script can be wired up without retyping them.
+    </p>
+</div>
+
+<div class="card" style="margin-top:14px">
+    <h2>Version</h2>
+    <div class="row">
+        <span class="badge ok">v@Version</span>
+        <a class="muted" href="https://github.com/iwan0129/L4D2-LAA-Patcher/releases">Release notes</a>
+    </div>
+</div>
+
+@code {
+    private static string Version =>
+        typeof(AboutTab).Assembly.GetName().Version?.ToString(3) ?? "dev";
+}
