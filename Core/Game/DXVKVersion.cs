@@ -1,10 +1,10 @@
-namespace DxvkManager.Core.Game;
+namespace DXVKManager.Core.Game;
 
 /// <summary>
 /// Compares dotted DXVK version strings numerically, component by component, so an installed
 /// wrapper is never downgraded by a newer install.
 /// </summary>
-internal static class DxvkVersion
+internal static class DXVKVersion
 {
     /// <summary>Parses a version such as <c>3.2.1</c>. Missing components compare as zero.</summary>
     internal static bool TryParse(string? text, out int[] parts)

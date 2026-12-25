@@ -3,13 +3,13 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using DxvkManager.Desktop.Components;
-using DxvkManager.Desktop.Services;
+using DXVKManager.Desktop.Components;
+using DXVKManager.Desktop.Services;
 using Microsoft.AspNetCore.Components.WebView.WindowsForms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 
-namespace DxvkManager.Desktop;
+namespace DXVKManager.Desktop;
 
 /// <summary>Hosts the Blazor interface inside the borderless WPF chrome.</summary>
 public partial class MainWindow : Window

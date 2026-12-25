@@ -9,11 +9,11 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <UseVSTest>true</UseVSTest>
-    <RootNamespace>DxvkManager.Desktop.Tests</RootNamespace>
+    <RootNamespace>DXVKManager.Desktop.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DxvkManager.Desktop\DxvkManager.Desktop.csproj" />
+    <ProjectReference Include="..\DXVKManager.Desktop\DXVKManager.Desktop.csproj" />
   </ItemGroup>
 
 </Project>

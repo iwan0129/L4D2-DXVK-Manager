@@ -9,12 +9,12 @@ const laaPatcher = {
   normalizeLaunchArguments,
 };
 
-interface DxvkManagerWindow extends Window {
+interface DXVKManagerWindow extends Window {
   laaPatcher?: typeof laaPatcher;
 }
 
 // Guarded so the module can also be imported by Node-based tests.
 if (typeof window !== "undefined") {
-  const target = window as DxvkManagerWindow;
+  const target = window as DXVKManagerWindow;
   target.laaPatcher = target.laaPatcher ?? laaPatcher;
 }

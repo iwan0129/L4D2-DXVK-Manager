@@ -1,9 +1,9 @@
 using System.IO;
-using DxvkManager.Core.Pe;
+using DXVKManager.Core.Pe;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Patcher = DxvkManager.Core.Pe.LaaPatcher;
+using Patcher = DXVKManager.Core.Pe.LaaPatcher;
 
-namespace DxvkManager.Desktop.Tests;
+namespace DXVKManager.Desktop.Tests;
 
 [TestClass]
 public class PePatchTests

@@ -1,4 +1,4 @@
-<Window x:Class="DxvkManager.Desktop.MainWindow"
+<Window x:Class="DXVKManager.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -6,7 +6,7 @@
         xmlns:forms="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         mc:Ignorable="d"
-        Title="L4D2 DXVK Manager" Background="#101114" Foreground="#F3F4F6" Icon="pack://application:,,,/Resources/DxvkManager.ico"
+        Title="L4D2 DXVK Manager" Background="#101114" Foreground="#F3F4F6" Icon="pack://application:,,,/Resources/DXVKManager.ico"
         Height="640" Width="940" MinHeight="480" MinWidth="620" WindowStyle="None" ResizeMode="CanResize"
         StateChanged="OnWindowStateChanged">
     <shell:WindowChrome.WindowChrome>
@@ -66,7 +66,7 @@
                     <StackPanel Grid.Column="0" Margin="12,0,0,0" Orientation="Horizontal"
                                 VerticalAlignment="Center">
                         <Image Width="16" Height="16"
-                               Source="pack://application:,,,/Resources/DxvkManager.ico" />
+                               Source="pack://application:,,,/Resources/DXVKManager.ico" />
                         <TextBlock Margin="8,0,0,0" VerticalAlignment="Center"
                                    FontSize="13" FontWeight="SemiBold" Foreground="#D7D7DE"
                                    Text="L4D2 DXVK Manager" />

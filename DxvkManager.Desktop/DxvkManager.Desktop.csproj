@@ -7,19 +7,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName>DxvkManager</AssemblyName>
+    <AssemblyName>L4D2 DXVK Manager</AssemblyName>
     <Version>1.0.0</Version>
-    <RootNamespace>DxvkManager.Desktop</RootNamespace>
+    <RootNamespace>DXVKManager.Desktop</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-    <ApplicationIcon>Resources\DxvkManager.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\DXVKManager.ico</ApplicationIcon>
     <ApplicationManifest>Resources\app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.WindowsForms" />
-    <InternalsVisibleTo Include="DxvkManager.Desktop.Tests" />
+    <InternalsVisibleTo Include="DXVKManager.Desktop.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -59,8 +59,8 @@
              CopyToPublishDirectory="PreserveNewest" />
     <Content Update="package.json;package-lock.json;tsconfig.json"
              CopyToPublishDirectory="Never" />
-    <None Remove="Resources\DxvkManager.ico" />
-    <Resource Include="Resources\DxvkManager.ico" />
+    <None Remove="Resources\DXVKManager.ico" />
+    <Resource Include="Resources\DXVKManager.ico" />
   </ItemGroup>
 
 </Project>

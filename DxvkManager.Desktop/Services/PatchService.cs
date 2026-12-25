@@ -3,11 +3,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using DxvkManager.Core.Diagnostics;
-using DxvkManager.Core.Game;
-using DxvkManager.Core.Pe;
+using DXVKManager.Core.Diagnostics;
+using DXVKManager.Core.Game;
+using DXVKManager.Core.Pe;
 
-namespace DxvkManager.Desktop.Services;
+namespace DXVKManager.Desktop.Services;
 
 /// <summary>
 /// Ties the PE patcher to the resolved game directory and owns the launch-script
@@ -18,23 +18,23 @@ public sealed class PatchService
     public const string StagingFolderName = ".laapatched";
 
     private readonly SettingsService settings;
-    private readonly DxvkInstaller dxvk;
+    private readonly DXVKInstaller dxvk;
 
     public PatchService(SettingsService settings)
-        : this(settings, new DxvkInstaller(releases: new DxvkReleaseResolver(log: LogDxvk), log: LogDxvk))
+        : this(settings, new DXVKInstaller(releases: new DXVKReleaseResolver(log: LogDXVK), log: LogDXVK))
     {
     }
 
-    public PatchService(SettingsService settings, DxvkInstaller dxvk)
+    public PatchService(SettingsService settings, DXVKInstaller dxvk)
     {
         this.settings = settings;
         this.dxvk = dxvk;
     }
 
     /// <summary>The bounded startup log every DXVK step is recorded to.</summary>
-    private static string DxvkLogPath => Path.Combine(SettingsService.DataDirectory, "startup.log");
+    private static string DXVKLogPath => Path.Combine(SettingsService.DataDirectory, "startup.log");
 
-    private static void LogDxvk(string message) => BoundedFileLogger.Append(DxvkLogPath, message);
+    private static void LogDXVK(string message) => BoundedFileLogger.Append(DXVKLogPath, message);
 
     public string? ResolveGameDirectory()
     {
@@ -307,15 +307,15 @@ public sealed class PatchService
     /// The folder DXVK belongs in: the staged tree once a patch has been installed, otherwise the
     /// game directory itself.
     /// </summary>
-    public static string DxvkDirectory(string gameDirectory) =>
+    public static string DXVKDirectory(string gameDirectory) =>
         Directory.Exists(StagingDirectory(gameDirectory)) ? StagingDirectory(gameDirectory) : gameDirectory;
 
     /// <summary>Reports whether the DXVK wrapper is present in the patch folder.</summary>
-    public static DxvkState InspectDxvk(string gameDirectory) => DxvkInstaller.Inspect(DxvkDirectory(gameDirectory));
+    public static DXVKState InspectDXVK(string gameDirectory) => DXVKInstaller.Inspect(DXVKDirectory(gameDirectory));
 
-    public DxvkResult InstallDxvk(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DxvkDirectory(gameDirectory), progress);
+    public DXVKResult InstallDXVK(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DXVKDirectory(gameDirectory), progress);
 
-    public static DxvkResult RemoveDxvk(string gameDirectory) => DxvkInstaller.Remove(DxvkDirectory(gameDirectory), LogDxvk);
+    public static DXVKResult RemoveDXVK(string gameDirectory) => DXVKInstaller.Remove(DXVKDirectory(gameDirectory), LogDXVK);
 }
 
 /// <summary>Outcome of building the hard-linked, patched staging tree.</summary>

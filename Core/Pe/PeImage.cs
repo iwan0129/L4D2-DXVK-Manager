@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace DxvkManager.Core.Pe;
+namespace DXVKManager.Core.Pe;
 
 /// <summary>
 /// Reads the PE fields the LargeAddressAware patch touches and applies the flag in place.

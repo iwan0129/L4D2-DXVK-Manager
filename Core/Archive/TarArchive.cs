@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace DxvkManager.Core.Archive;
+namespace DXVKManager.Core.Archive;
 
 /// <summary>
 /// Minimal reader for the tar stream inside a DXVK release archive. Only the member the

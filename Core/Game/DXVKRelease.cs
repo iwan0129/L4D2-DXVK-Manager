@@ -2,13 +2,13 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-namespace DxvkManager.Core.Game;
+namespace DXVKManager.Core.Game;
 
 /// <summary>
 /// Resolves the DXVK release the installer downloads. The newest published release is preferred;
-/// when the GitHub API cannot be reached the pinned <see cref="DxvkInstaller.Version"/> is used.
+/// when the GitHub API cannot be reached the pinned <see cref="DXVKInstaller.Version"/> is used.
 /// </summary>
-public sealed class DxvkReleaseResolver
+public sealed class DXVKReleaseResolver
 {
     /// <summary>GitHub's releases endpoint for the DXVK repository; no token is required.</summary>
     public const string LatestReleaseUrl = "https://api.github.com/repos/doitsujin/dxvk/releases/latest";
@@ -18,7 +18,7 @@ public sealed class DxvkReleaseResolver
     private readonly Func<string>? jsonFactory;
     private readonly Action<string>? log;
 
-    public DxvkReleaseResolver(Func<string>? jsonFactory = null, Action<string>? log = null)
+    public DXVKReleaseResolver(Func<string>? jsonFactory = null, Action<string>? log = null)
     {
         this.jsonFactory = jsonFactory;
         this.log = log;
@@ -36,12 +36,12 @@ public sealed class DxvkReleaseResolver
     /// Fetches the newest release. Returns <c>null</c> when the request fails or the payload carries
     /// no usable tag, so the caller can fall back to the pinned version.
     /// </summary>
-    public DxvkReleaseInfo? TryLatest()
+    public DXVKReleaseInfo? TryLatest()
     {
         try
         {
             string json = jsonFactory is not null ? jsonFactory() : Get(LatestReleaseUrl);
-            DxvkReleaseInfo? release = Parse(json);
+            DXVKReleaseInfo? release = Parse(json);
             if (release is null)
             {
                 log?.Invoke($"dxvk release lookup: {LatestReleaseUrl} returned no usable tag");
@@ -66,7 +66,7 @@ public sealed class DxvkReleaseResolver
     /// Extracts the tag name and the 32-bit archive URL. GitHub names the asset
     /// <c>dxvk-&lt;version&gt;.tar.gz</c> for the version taken from the tag.
     /// </summary>
-    internal static DxvkReleaseInfo? Parse(string json)
+    internal static DXVKReleaseInfo? Parse(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
         if (!document.RootElement.TryGetProperty("tag_name", out JsonElement tag) || tag.ValueKind != JsonValueKind.String)
@@ -80,7 +80,7 @@ public sealed class DxvkReleaseResolver
             return null;
         }
 
-        return new DxvkReleaseInfo(version, DxvkInstaller.DownloadUrl(version), "latest release");
+        return new DXVKReleaseInfo(version, DXVKInstaller.DownloadUrl(version), "latest release");
     }
 
     /// <summary>Strips the leading <c>v</c> from a tag and rejects anything that is not a version.</summary>
@@ -97,7 +97,7 @@ public sealed class DxvkReleaseResolver
             version = version[1..];
         }
 
-        return DxvkVersion.TryParse(version, out _) ? version : string.Empty;
+        return DXVKVersion.TryParse(version, out _) ? version : string.Empty;
     }
 
     private static string Get(string url) => Http.GetStringAsync(url).GetAwaiter().GetResult();
@@ -107,4 +107,4 @@ public sealed class DxvkReleaseResolver
 /// <param name="Version">The release version without the leading <c>v</c>.</param>
 /// <param name="ArchiveUrl">The <c>.tar.gz</c> asset holding the 32-bit wrapper.</param>
 /// <param name="Source">Where the release came from, for the install message.</param>
-public sealed record DxvkReleaseInfo(string Version, string ArchiveUrl, string Source);
+public sealed record DXVKReleaseInfo(string Version, string ArchiveUrl, string Source);

@@ -1,7 +1,7 @@
 using System.IO;
-using DxvkManager.Core.Pe;
+using DXVKManager.Core.Pe;
 
-namespace DxvkManager.Core.Game;
+namespace DXVKManager.Core.Game;
 
 /// <summary>
 /// Resolves the Left 4 Dead 2 install directory and the binaries that need the LAA flag.

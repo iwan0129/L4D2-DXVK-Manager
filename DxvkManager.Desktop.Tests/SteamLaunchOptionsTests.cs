@@ -1,8 +1,8 @@
 using System.IO;
-using DxvkManager.Core.Game;
+using DXVKManager.Core.Game;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace DxvkManager.Desktop.Tests;
+namespace DXVKManager.Desktop.Tests;
 
 [TestClass]
 public class SteamLaunchOptionsTests

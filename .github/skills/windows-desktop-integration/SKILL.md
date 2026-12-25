@@ -7,15 +7,15 @@ description: Use when changing the WPF window chrome, Blazor WebView hosting, wi
 
 ## Where the logic lives
 
-- `DxvkManager.Desktop/App.xaml.cs` — startup, per-user single-instance `Mutex`
-  (`DxvkManager.<domain>.<user>`), DI registration (`AddWindowsFormsBlazorWebView`,
+- `DXVKManager.Desktop/App.xaml.cs` — startup, per-user single-instance `Mutex`
+  (`DXVKManager.<domain>.<user>`), DI registration (`AddWindowsFormsBlazorWebView`,
   `PatchService`, `SettingsService` singletons), and handled
   `DispatcherUnhandledException` that logs to `startup.log`.
-- `DxvkManager.Desktop/MainWindow.xaml.cs` — borderless chrome, custom
+- `DXVKManager.Desktop/MainWindow.xaml.cs` — borderless chrome, custom
   min/max/close buttons, bounds persistence, and the Win32 message hooks.
-- `DxvkManager.Desktop/MainWindow.xaml` — the chrome layout and the
+- `DXVKManager.Desktop/MainWindow.xaml` — the chrome layout and the
   `Width`/`Height` that `InitialWidthDips`/`InitialHeightDips` must match.
-- `DxvkManager.Desktop/wwwroot/` — the Blazor UI mounted at `#app`.
+- `DXVKManager.Desktop/wwwroot/` — the Blazor UI mounted at `#app`.
 
 ## Rules
 
@@ -37,5 +37,5 @@ description: Use when changing the WPF window chrome, Blazor WebView hosting, wi
 ## Tests
 
 The chrome is UI-bound and not unit-tested; verify by running
-`dotnet run --project DxvkManager.Desktop/DxvkManager.Desktop.csproj` and checking
+`dotnet run --project DXVKManager.Desktop/DXVKManager.Desktop.csproj` and checking
 resize, maximize, and restart-restore behaviour.

@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace DxvkManager.Core.Pe;
+namespace DXVKManager.Core.Pe;
 
 /// <summary>Outcome of applying or reverting the patch on a single file.</summary>
 public sealed record PatchOutcome

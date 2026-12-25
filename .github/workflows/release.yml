@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
-          cache-dependency-path: DxvkManager.Desktop/package-lock.json
+          cache-dependency-path: DXVKManager.Desktop/package-lock.json
 
       - name: Resolve release tag
         id: tag
@@ -48,7 +48,7 @@ jobs:
 
       - name: Publish
         run: >
-          dotnet publish DxvkManager.Desktop/DxvkManager.Desktop.csproj
+          dotnet publish DXVKManager.Desktop/DXVKManager.Desktop.csproj
           --configuration Release
           --runtime win-x64
           --self-contained true

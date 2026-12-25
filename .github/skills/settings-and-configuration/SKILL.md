@@ -7,7 +7,7 @@ description: Use when changing persisted settings, configuration defaults, JSON 
 
 ## Model and persistence
 
-- `PatcherSettings` in `DxvkManager.Desktop/Services/SettingsService.cs` is the root
+- `PatcherSettings` in `DXVKManager.Desktop/Services/SettingsService.cs` is the root
   persisted model. Keep each setting in the record rather than adding unrelated
   state elsewhere.
 - `SettingsService` stores JSON at `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`
@@ -34,4 +34,4 @@ description: Use when changing persisted settings, configuration defaults, JSON 
 
 Settings persistence is I/O-bound and currently untested. If you add schema or
 default changes, add a round-trip test and run
-`dotnet test DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj`.
+`dotnet test DXVKManager.Desktop.Tests/DXVKManager.Desktop.Tests.csproj`.

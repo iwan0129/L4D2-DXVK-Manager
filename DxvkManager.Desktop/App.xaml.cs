@@ -1,11 +1,11 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
-using DxvkManager.Core.Diagnostics;
-using DxvkManager.Desktop.Services;
+using DXVKManager.Core.Diagnostics;
+using DXVKManager.Desktop.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace DxvkManager.Desktop;
+namespace DXVKManager.Desktop;
 
 public partial class App : System.Windows.Application
 {
@@ -16,7 +16,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
-        string mutexName = $"DxvkManager.{Environment.UserDomainName}.{Environment.UserName}";
+        string mutexName = $"DXVKManager.{Environment.UserDomainName}.{Environment.UserName}";
         _singleInstance = new Mutex(true, mutexName, out bool createdNew);
         if (!createdNew)
         {

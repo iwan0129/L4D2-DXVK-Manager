@@ -3,7 +3,7 @@
 [![CI](https://github.com/iwan0129/L4D2-DXVK-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-DXVK-Manager/actions/workflows/ci.yml)
 
 <p align="center">
-  <img src="DxvkManager.Desktop/Resources/DxvkManager.png" alt="L4D2 DXVK Manager logo" width="144">
+  <img src="DXVKManager.Desktop/Resources/DXVKManager.png" alt="L4D2 DXVK Manager logo" width="144">
 </p>
 
 <p align="center">
@@ -110,35 +110,37 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 ## Build
 
 ```powershell
-dotnet restore DxvkManager.slnx
-dotnet build DxvkManager.Desktop/DxvkManager.Desktop.csproj --configuration Release
+dotnet restore DXVKManager.slnx
+dotnet build DXVKManager.Desktop/DXVKManager.Desktop.csproj --configuration Release
 ```
 
 ## Run
 
 ```powershell
-dotnet run --project DxvkManager.Desktop/DxvkManager.Desktop.csproj
+dotnet run --project DXVKManager.Desktop/DXVKManager.Desktop.csproj
 ```
 
 ## Publish
 
 ```powershell
-dotnet publish DxvkManager.Desktop/DxvkManager.Desktop.csproj `
+dotnet publish DXVKManager.Desktop/DXVKManager.Desktop.csproj `
   --configuration Release --runtime win-x64 --self-contained true `
   --output publish
 ```
 
 The app publishes as a single self-contained executable
-(`PublishSingleFile`, `IncludeAllContentForSelfExtract`).
+(`PublishSingleFile`, `IncludeAllContentForSelfExtract`). The produced binary is
+`L4D2 DXVK Manager.exe`; the assembly and project names use the space-free
+`DXVKManager` spelling so MSBuild and shell paths stay simple.
 
 ## Architecture
 
 ```
-DxvkManager.slnx
+DXVKManager.slnx
 ├── Core/                      # patching logic, no WPF/Blazor dependencies
 │   ├── Pe/
 │   │   ├── PeImage.cs         # PE parsing + DllCharacteristics flag editing
-│   │   ├── DxvkManager.cs      # Inspect / Apply / Restore with .laabak backups
+│   │   ├── DXVKManager.cs      # Inspect / Apply / Restore with .laabak backups
 │   │   └── PeTargetStatus.cs  # per-binary state record
 │   ├── Archive/
 │   │   └── TarArchive.cs      # minimal tar reader for the DXVK release archive
@@ -148,12 +150,12 @@ DxvkManager.slnx
 │   │   ├── L4D2Targets.cs     # AppID 550, target binary list
 │   │   ├── GameTreeMirror.cs  # NTFS hard-link staging mirror
 │   │   ├── PatchProgress.cs   # progress record reported during staging/patching
-│   │   ├── Dxvk.cs            # DXVK download/extract/remove for the patch folder
-│   │   ├── DxvkRelease.cs     # resolves the newest DXVK release from the GitHub API
-│   │   └── DxvkVersion.cs     # dotted-version compare used by the downgrade guard
+│   │   ├── DXVK.cs            # DXVK download/extract/remove for the patch folder
+│   │   ├── DXVKRelease.cs     # resolves the newest DXVK release from the GitHub API
+│   │   └── DXVKVersion.cs     # dotted-version compare used by the downgrade guard
 │   └── Diagnostics/
 │       └── BoundedFileLogger.cs
-├── DxvkManager.Desktop/        # WPF shell + Blazor WebView UI
+├── DXVKManager.Desktop/        # WPF shell + Blazor WebView UI
 │   ├── Services/
 │   │   ├── PatchService.cs    # staging, launch script, launch, restore
 │   │   └── SettingsService.cs # persisted PatcherSettings
@@ -161,7 +163,7 @@ DxvkManager.slnx
 │   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
 │   ├── Scripts/app.ts         # TypeScript interop source (compiled to wwwroot)
 │   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)
-└── DxvkManager.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
+└── DXVKManager.Desktop.Tests/  # MSTest unit tests + JavaScript interop tests
 ```
 
 Key design decisions:
@@ -201,8 +203,8 @@ Settings are stored in `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`:
 ## Testing
 
 ```powershell
-dotnet test DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj
-npm test --prefix DxvkManager.Desktop   # TypeScript interop tests (node --test)
+dotnet test DXVKManager.Desktop.Tests/DXVKManager.Desktop.Tests.csproj
+npm test --prefix DXVKManager.Desktop   # TypeScript interop tests (node --test)
 ```
 
 The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and

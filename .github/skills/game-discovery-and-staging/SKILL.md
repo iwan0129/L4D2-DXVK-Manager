@@ -17,7 +17,7 @@ description: Use when changing Steam/game directory discovery, the target binary
   `<library>\steamapps\common\Left 4 Dead 2\left4dead2.exe`.
 - `Core/Game/GameTreeMirror.cs` — `Build()` recreates the destination as an NTFS
   hard-link mirror, skipping the listed root entries.
-- `DxvkManager.Desktop/Services/PatchService.cs` — ties discovery to patching:
+- `DXVKManager.Desktop/Services/PatchService.cs` — ties discovery to patching:
   `ResolveGameDirectory`, `BuildStaging`, `StagingIsCurrent`, `LaunchPatched`,
   `BuildLaunchScript` / `WriteLaunchScript` / `BuildLaunchOption`.
 
@@ -43,4 +43,4 @@ description: Use when changing Steam/game directory discovery, the target binary
 Discovery and mirroring are I/O-bound and currently untested; the PE layer is
 covered by `PePatchTests.cs`. If you add logic here, prefer extracting a pure
 helper and testing it. Run
-`dotnet test DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj`.
+`dotnet test DXVKManager.Desktop.Tests/DXVKManager.Desktop.Tests.csproj`.

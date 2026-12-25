@@ -1,7 +1,7 @@
 using System.IO;
-using DxvkManager.Desktop.Services;
+using DXVKManager.Desktop.Services;
 
-namespace DxvkManager.Desktop.Tests;
+namespace DXVKManager.Desktop.Tests;
 
 [TestClass]
 public class LaunchGateTests

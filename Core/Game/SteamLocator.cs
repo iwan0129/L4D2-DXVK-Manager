@@ -1,7 +1,7 @@
 using System.IO;
 using Microsoft.Win32;
 
-namespace DxvkManager.Core.Game;
+namespace DXVKManager.Core.Game;
 
 /// <summary>
 /// Locates the Steam installation and its library folders so the game directory can be

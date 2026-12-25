@@ -1,4 +1,4 @@
-namespace DxvkManager.Core.Pe;
+namespace DXVKManager.Core.Pe;
 
 /// <summary>What the patcher found for one target binary before touching it.</summary>
 public sealed record PeTargetStatus

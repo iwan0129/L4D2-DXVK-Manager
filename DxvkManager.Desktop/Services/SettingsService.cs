@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace DxvkManager.Desktop.Services;
+namespace DXVKManager.Desktop.Services;
 
 public sealed record PatcherSettings
 {

@@ -1,6 +1,6 @@
-using DxvkManager.Core.Game;
+using DXVKManager.Core.Game;
 
-namespace DxvkManager.Desktop.Tests;
+namespace DXVKManager.Desktop.Tests;
 
 /// <summary>
 /// A synchronous <see cref="IProgress{T}"/> sink. <see cref="Progress{T}"/> posts its callback to

@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace DxvkManager.Core.Game;
+namespace DXVKManager.Core.Game;
 
 /// <summary>
 /// Mirrors the game directory into a staging folder using NTFS hard links, so the staged

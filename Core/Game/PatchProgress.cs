@@ -1,4 +1,4 @@
-namespace DxvkManager.Core.Game;
+namespace DXVKManager.Core.Game;
 
 /// <summary>
 /// Progress for a staged-tree build or an in-place patch run. <see cref="Total"/> is 0 when the

@@ -43,7 +43,7 @@ the game folder and `%LOCALAPPDATA%` are user-writable in the normal case.
 
 ## 2. Solution layout
 
-Solution file: `DxvkManager.slnx`.
+Solution file: `DXVKManager.slnx`.
 
 ```
 Core/                              # Shared, UI-free patching logic (no .csproj)
@@ -57,15 +57,15 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 │   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
 │   ├── GameTreeMirror.cs          # NTFS hard-link staging mirror, progress-aware
 │   ├── PatchProgress.cs           # progress record for staging and patching
-│   ├── Dxvk.cs                    # DXVK wrapper install / inspect / remove
-│   ├── DxvkRelease.cs             # newest-release resolution from the GitHub API
-│   └── DxvkVersion.cs             # dotted-version comparison for the downgrade guard
+│   ├── DXVK.cs                    # DXVK wrapper install / inspect / remove
+│   ├── DXVKRelease.cs             # newest-release resolution from the GitHub API
+│   └── DXVKVersion.cs             # dotted-version comparison for the downgrade guard
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
     ├── LaaPatcher.cs               # Inspect / Apply / Restore, .laabak backups
     └── PeTargetStatus.cs          # per-binary state record
 
-DxvkManager.Desktop/                # WPF + Blazor WebView host application (WinExe)
+DXVKManager.Desktop/                # WPF + Blazor WebView host application (WinExe)
 ├── Services/
 │   ├── PatchService.cs            # staging, launch script, launch, restore
 │   └── SettingsService.cs         # persisted PatcherSettings JSON
@@ -75,9 +75,9 @@ DxvkManager.Desktop/                # WPF + Blazor WebView host application (Win
 ├── package.json / tsconfig.json   # TypeScript build configuration
 ├── Install-TypeScript.ps1         # bootstraps Node.js + npm dependencies
 ├── wwwroot/                       # Blazor UI (index.html, app.css, compiled app.js)
-└── Resources/                     # DxvkManager.ico, app.manifest
+└── Resources/                     # DXVKManager.ico, app.manifest
 
-DxvkManager.Desktop.Tests/          # MSTest suite for the PE layer and DXVK
+DXVKManager.Desktop.Tests/          # MSTest suite for the PE layer and DXVK
 └── JavaScript/                    # node --test suite for the compiled interop
 ```
 
@@ -85,9 +85,9 @@ Key project facts:
 
 - **`Core`** has no project file — it is a folder of C# sources compiled directly
   into the desktop app (`<Compile Include="..\Core\**\*.cs" Link="Core\..." />` in
-  `DxvkManager.Desktop.csproj`) and referenced by the test project the same way. It
+  `DXVKManager.Desktop.csproj`) and referenced by the test project the same way. It
   depends on nothing but the BCL and `Microsoft.Win32` (registry).
-- **`DxvkManager.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
+- **`DXVKManager.Desktop`** targets `net11.0-windows10.0.17763.0`, publishes as a
   single self-contained `win-x64` executable, and exposes internals to the tests
   via `InternalsVisibleTo`.
 - **`Directory.Packages.props`** centralises package versions; **`NuGet.Config`**
@@ -170,11 +170,11 @@ tree cost directory entries instead of gigabytes.
 
 ---
 
-## 5. The desktop application (`DxvkManager.Desktop`)
+## 5. The desktop application (`DXVKManager.Desktop`)
 
 ### 5.1 Startup & single instance (`App.xaml.cs`)
 
-- A per-user named `Mutex` (`DxvkManager.<domain>.<user>`) enforces a single
+- A per-user named `Mutex` (`DXVKManager.<domain>.<user>`) enforces a single
   instance; a second launch logs and exits.
 - Registers `AddWindowsFormsBlazorWebView`, then `PatchService` and
   `SettingsService` as singletons, loads settings, and shows `MainWindow`.
@@ -240,16 +240,16 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   `SteamLaunchOptions.Read` over the resolved Steam install path and
   `L4D2Targets.AppId`; the Patch tab's *Load Steam options* button fills the
   launch-argument field from it.
-- `DxvkDirectory` — resolves where DXVK belongs: `.laapatched` when a patched
+- `DXVKDirectory` — resolves where DXVK belongs: `.laapatched` when a patched
   tree exists, otherwise the game folder.
-- `InspectDxvk` / `InstallDxvk` / `RemoveDxvk` — thin wrappers over
-  `DxvkInstaller`, all routed through `DxvkDirectory`; the first and last are
+- `InspectDXVK` / `InstallDXVK` / `RemoveDXVK` — thin wrappers over
+  `DXVKInstaller`, all routed through `DXVKDirectory`; the first and last are
   static. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
 - `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
   `IProgress<PatchProgress>` so the UI can report phase, count and current file.
 
-**`DxvkInstaller`** (`Core/Game/Dxvk.cs`) — installs DXVK's Direct3D 9 wrapper
+**`DXVKInstaller`** (`Core/Game/DXVK.cs`) — installs DXVK's Direct3D 9 wrapper
 into the patch folder. `Inspect` reports whether `d3d9.dll`, `dxvk.conf` and the
 `dxvk.version` marker are present, plus the recorded version; `Install`
 downloads the resolved release archive, gunzips it, pulls the single
@@ -260,17 +260,17 @@ configuration carries exactly four settings: `d3d9.maxFrameLatency = 1`,
 `d3d9.textureMemory = 1024`, `dxvk.enableNvLowLatency2 = True` and
 `d3d9.adapterGroups = True`. The constructor
 takes an optional `Func<Stream>` archive factory and an optional
-`DxvkReleaseResolver`, which are the seams the unit tests use to feed a
+`DXVKReleaseResolver`, which are the seams the unit tests use to feed a
 synthetic archive and a canned API response instead of the network.
 
-**`DxvkReleaseResolver`** (`Core/Game/DxvkRelease.cs`) — asks
+**`DXVKReleaseResolver`** (`Core/Game/DXVKRelease.cs`) — asks
 `https://api.github.com/repos/doitsujin/dxvk/releases/latest` (no token, with a
 `User-Agent` and a 30-second timeout) for `tag_name`, strips the leading `v` and
 builds the `dxvk-<version>.tar.gz` asset URL. `TryLatest` returns `null` on any
-network, timeout or JSON failure, and `DxvkInstaller.ResolveRelease` then uses
-the pinned `DxvkInstaller.Version` and reports it as
+network, timeout or JSON failure, and `DXVKInstaller.ResolveRelease` then uses
+the pinned `DXVKInstaller.Version` and reports it as
 `pinned fallback release v<version>` so the install message names the source.
-`DxvkVersion.IsNewer` compares dotted numeric versions; when the marker holds a
+`DXVKVersion.IsNewer` compares dotted numeric versions; when the marker holds a
 version that is not older than the resolved one, `Install` succeeds without
 touching the files. Both the resolver and the installer accept an
 `Action<string>` log sink, so every step — lookup, resolution, download size and
@@ -278,7 +278,7 @@ completion, extraction, the written paths, removals and failures — lands in th
 bounded startup log.
 
 `Install` also accepts an `IProgress<PatchProgress>`. The response body is copied
-to a temporary file by `DxvkInstaller.CopyWithProgress` in `ChunkSize` (64 KB)
+to a temporary file by `DXVKInstaller.CopyWithProgress` in `ChunkSize` (64 KB)
 chunks, reporting downloaded bytes after every chunk with a `Label` such as
 `3.1 MB / 17.8 MB (17%)`; the overlay shows that label instead of the item
 counters. Each chunk read runs under a 30-second `ReadTimeout`, so a stalled
@@ -303,7 +303,7 @@ when its path equals the requested path or ends with it, so the
 `Scripts/app.ts` via the `BuildTypeScript` MSBuild target (which bootstraps
 Node.js through `Install-TypeScript.ps1` when `node_modules` is missing, then
 runs `npm run build`). `Scripts/app.ts` exposes the `window.laaPatcher` interop
-surface and is covered by `DxvkManager.Desktop.Tests/JavaScript` (run with
+surface and is covered by `DXVKManager.Desktop.Tests/JavaScript` (run with
 `npm test`). The UI is otherwise pure Blazor — all logic lives in the C#
 services.
 
@@ -364,10 +364,10 @@ instead of starting an unpatched process. `LoadSteamArguments` fills the launch-
 ## 8. Build, run, test
 
 ```powershell
-dotnet restore DxvkManager.slnx
-dotnet build DxvkManager.Desktop/DxvkManager.Desktop.csproj --configuration Release
-dotnet run --project DxvkManager.Desktop/DxvkManager.Desktop.csproj
-dotnet test DxvkManager.Desktop.Tests/DxvkManager.Desktop.Tests.csproj
+dotnet restore DXVKManager.slnx
+dotnet build DXVKManager.Desktop/DXVKManager.Desktop.csproj --configuration Release
+dotnet run --project DXVKManager.Desktop/DXVKManager.Desktop.csproj
+dotnet test DXVKManager.Desktop.Tests/DXVKManager.Desktop.Tests.csproj
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
@@ -375,7 +375,7 @@ CI (`.github/workflows/ci.yml`) runs the same restore/build/test plus a
 (`.github/workflows/release.yml`) publish a self-contained `win-x64` zip on `v*`
 tags.
 
-## 9. Testing (`DxvkManager.Desktop.Tests`)
+## 9. Testing (`DXVKManager.Desktop.Tests`)
 
 `PePatchTests.cs` builds synthetic 512-byte PE images and covers:
 
@@ -386,7 +386,7 @@ tags.
 - The full `Apply` → backup → re-apply → `Restore` cycle on a real temp file.
 - Missing-file handling.
 
-`DxvkInstallerTests.cs` feeds a synthetic tar archive through the installer's
+`DXVKInstallerTests.cs` feeds a synthetic tar archive through the installer's
 `Func<Stream>` seam, so no test touches the network. It covers extraction of the
 `x32` wrapper plus the generated `dxvk.conf`, overwriting an existing wrapper,
 failure when the archive has no `x32` member or the folder is missing, removal,
@@ -394,10 +394,10 @@ failure when the archive has no `x32` member or the folder is missing, removal,
 prefix, per-chunk download progress, the stall timeout, installing from a
 mocked `releases/latest` response, the pinned fallback when that request fails,
 the downgrade guard and its upgrade counterpart, removal of the version marker,
-and the per-step log. `DxvkReleaseTests.cs` covers tag parsing, the archive URL,
-a malformed payload, and `DxvkVersion` comparisons.
+and the per-step log. `DXVKReleaseTests.cs` covers tag parsing, the archive URL,
+a malformed payload, and `DXVKVersion` comparisons.
 
-`DxvkDirectoryTests.cs` pins the install-location rule: `.laapatched` when a
+`DXVKDirectoryTests.cs` pins the install-location rule: `.laapatched` when a
 patched tree exists, the game folder otherwise. `GameTreeMirrorTests.cs` covers
 progress reporting and the staging folder being skipped.
 `SteamLaunchOptionsTests.cs` covers reading AppID 550's options, a missing app
