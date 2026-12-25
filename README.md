@@ -1,6 +1,6 @@
 # L4D2 LAA Patcher
 
-[![CI](https://github.com/iwan0129/L4D2-LAAPatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-LAAPatcher/actions/workflows/ci.yml)
+[![CI](https://github.com/iwan0129/L4D2-LAA-Patcher/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-LAA-Patcher/actions/workflows/ci.yml)
 
 <p align="center">
   <img src="LAAPatcher.Desktop/Resources/LAAPatcher.png" alt="L4D2 LAA Patcher logo" width="144">
