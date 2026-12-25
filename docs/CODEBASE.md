@@ -280,8 +280,9 @@ chunks, reporting downloaded bytes after every chunk with a `Label` such as
 `3.1 MB / 17.8 MB (17%)`; the overlay shows that label instead of the item
 counters. Each chunk read runs under a 30-second `ReadTimeout`, so a stalled
 connection fails with "The DXVK download stalled…" instead of hanging the
-overlay. The temporary file lives inside the installer's temp directory and is
-removed with it.
+overlay. The overall `HttpClient` budget is `DownloadTimeout`, 15 minutes, which
+covers an ~18 MB archive even below ~25 KB/s. The temporary file lives inside
+the installer's temp directory and is removed with it.
 
 **`TarArchive`** (`Core/Archive/TarArchive.cs`) — a minimal streaming tar reader
 used only by the DXVK installer. It handles ustar and GNU headers, `L` long-name
