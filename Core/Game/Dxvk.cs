@@ -21,6 +21,12 @@ public sealed class DxvkInstaller
     /// <summary>The 32-bit wrapper inside the release archive.</summary>
     public const string ArchiveMember = "x32/d3d9.dll";
 
+    /// <summary>Download chunk size; also the buffer used when copying the archive to disk.</summary>
+    internal const int ChunkSize = 64 * 1024;
+
+    /// <summary>How long a single chunk may take before the download is treated as stalled.</summary>
+    internal static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
+
     private static readonly HttpClient Http = new()
     {
         Timeout = TimeSpan.FromMinutes(5),
@@ -79,10 +85,11 @@ public sealed class DxvkInstaller
         }
 
         string temp = Path.Combine(Path.GetTempPath(), "laa-dxvk-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
         try
         {
             string extracted;
-            using (Stream archiveStream = OpenArchive(progress))
+            using (Stream archiveStream = OpenArchive(temp, progress))
             {
                 string? member = TarArchive.ExtractMember(archiveStream, ArchiveMember, temp);
                 if (member is null)
@@ -134,97 +141,114 @@ public sealed class DxvkInstaller
             : new DxvkResult(true, $"Removed {string.Join(" and ", removed)}.");
     }
 
-    /// <summary>Opens the release archive as a decompressed tar stream.</summary>
-    private GZipStream OpenArchive(IProgress<PatchProgress>? progress) =>
-        Decompress(archive is not null ? archive() : Download(progress));
-
-    private Stream Download(IProgress<PatchProgress>? progress)
+    /// <summary>
+    /// Opens the release archive as a decompressed tar stream. The network body is first written to
+    /// <paramref name="temp"/> so the response can be disposed safely and the reader never races it.
+    /// </summary>
+    private GZipStream OpenArchive(string temp, IProgress<PatchProgress>? progress)
     {
-        using HttpResponseMessage response = Http.GetAsync(ReleaseUrl, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException($"Download failed with HTTP {(int)response.StatusCode}: {ReleaseUrl}");
-        }
+        Stream source = archive is not null
+            ? archive()
+            : File.OpenRead(Download(Path.Combine(temp, "dxvk-" + version + ".tar.gz"), ReleaseUrl, progress));
 
-        long total = response.Content.Headers.ContentLength ?? -1;
-        Stream body = response.Content.ReadAsStream();
-        if (progress is null || total <= 0)
-        {
-            return body;
-        }
-
-        return new ProgressStream(body, total, progress);
+        return Decompress(source);
     }
 
     /// <summary>
-    /// Wraps the download body and reports bytes received against the announced <c>Content-Length</c>.
+    /// Downloads the release archive into <paramref name="path"/>, copying it in chunks and reporting
+    /// the bytes received after every chunk. Throws <see cref="IOException"/> when no data arrives
+    /// within <see cref="ReadTimeout"/>.
     /// </summary>
-    public sealed class ProgressStream : Stream
+    private static string Download(string path, string releaseUrl, IProgress<PatchProgress>? progress)
     {
-        private readonly Stream inner;
-        private readonly long total;
-        private readonly IProgress<PatchProgress> progress;
-        private long read;
+        using HttpResponseMessage response = Http
+            .GetAsync(releaseUrl, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
 
-        public ProgressStream(Stream inner, long total, IProgress<PatchProgress> progress)
+        if (!response.IsSuccessStatusCode)
         {
-            this.inner = inner;
-            this.total = total;
-            this.progress = progress;
-            progress.Report(Report(0));
+            throw new HttpRequestException($"Download failed with HTTP {(int)response.StatusCode}: {releaseUrl}");
         }
 
-        public override bool CanRead => inner.CanRead;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => total;
-
-        public override long Position
+        long total = response.Content.Headers.ContentLength ?? -1;
+        try
         {
-            get => read;
-            set => throw new NotSupportedException();
+            using Stream body = response.Content.ReadAsStream();
+            using FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.None, ChunkSize);
+            CopyWithProgress(body, file, total, progress);
+        }
+        catch
+        {
+            TryDeleteFile(path);
+            throw;
         }
 
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            int got = inner.Read(buffer, offset, count);
-            if (got > 0)
-            {
-                read += got;
-                progress.Report(Report(read));
-            }
+        return path;
+    }
 
-            return got;
+    /// <summary>
+    /// Copies <paramref name="source"/> to <paramref name="destination"/> in <see cref="ChunkSize"/>
+    /// chunks, reporting downloaded bytes after each chunk and failing when a chunk does not arrive.
+    /// </summary>
+    internal static long CopyWithProgress(
+        Stream source,
+        Stream destination,
+        long total,
+        IProgress<PatchProgress>? progress,
+        TimeSpan? readTimeout = null)
+    {
+        byte[] buffer = new byte[ChunkSize];
+        long copied = 0;
+        int read;
+        while ((read = ReadChunk(source, buffer, readTimeout ?? ReadTimeout)) > 0)
+        {
+            destination.Write(buffer, 0, read);
+            copied += read;
+            progress?.Report(Report(copied, total));
         }
 
-        public override void Flush() => inner.Flush();
+        destination.Flush();
+        return copied;
+    }
 
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
+    /// <summary>Reads one chunk, aborting with a clear message when the server stops sending data.</summary>
+    private static int ReadChunk(Stream source, byte[] buffer, TimeSpan readTimeout)
+    {
+        using CancellationTokenSource timeout = new(readTimeout);
+        try
         {
-            if (disposing)
-            {
-                inner.Dispose();
-            }
-
-            base.Dispose(disposing);
+            return source.ReadAsync(buffer.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult();
         }
-
-        private PatchProgress Report(long bytes) => new((int)Math.Min(bytes, int.MaxValue), (int)Math.Min(total, int.MaxValue), string.Empty, $"Downloading DXVK {Version}")
+        catch (OperationCanceledException)
         {
-            Label = $"{Format(bytes)} / {Format(total)}",
+            throw new IOException(
+                $"The DXVK download stalled: no data arrived for {readTimeout.TotalSeconds:0} seconds. " +
+                "Check the network connection or a proxy, then try again.");
+        }
+    }
+
+    private static PatchProgress Report(long copied, long total) =>
+        new((int)Math.Min(copied, int.MaxValue), total <= 0 ? 0 : (int)Math.Min(total, int.MaxValue), string.Empty, $"Downloading DXVK {Version}")
+        {
+            Label = total <= 0
+                ? Format(copied)
+                : $"{Format(copied)} / {Format(total)} ({copied * 100 / total}%)",
         };
 
-        private static string Format(long bytes) =>
-            bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024.0):F1} MB" : $"{Math.Max(bytes, 0) / 1024.0:F0} KB";
+    private static string Format(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024.0):F1} MB" : $"{Math.Max(bytes, 0) / 1024.0:F0} KB";
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // The temporary download is best effort; the caller still reports the real error.
+        }
     }
 
     private static GZipStream Decompress(Stream compressed)

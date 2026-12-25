@@ -151,25 +151,101 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void ProgressStream_ReportsBytesAgainstTheAnnouncedTotal()
+    public void Install_FindsTheWrapper_BeneathTheReleaseFolderPrefix()
     {
-        byte[] payload = new byte[5000];
+        // The published dxvk-<version>.tar.gz prefixes every entry with the release folder.
+        string game = CreateGameDirectory();
+        DxvkInstaller installer = CreateInstaller(("dxvk-3.2.1/x32/d3d9.dll", "prefixed-payload"));
+        try
+        {
+            DxvkResult result = installer.Install(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("prefixed-payload", File.ReadAllText(DxvkInstaller.DllPath(game)));
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CopyWithProgress_ReportsBytesAfterEveryChunk()
+    {
+        byte[] payload = new byte[DxvkInstaller.ChunkSize * 3 + 17];
+        new Random(7).NextBytes(payload);
         var received = new List<PatchProgress>();
         var collector = new CollectingProgress(received);
         using var body = new MemoryStream(payload);
-        using var tracked = new DxvkInstaller.ProgressStream(body, payload.Length, collector);
+        using var destination = new MemoryStream();
 
-        Assert.AreEqual(1, received.Count, "the initial 0-byte report is missing");
-        Assert.AreEqual(0, received[0].Completed);
-        Assert.AreEqual(payload.Length, received[0].Total);
+        long copied = DxvkInstaller.CopyWithProgress(body, destination, payload.Length, collector);
 
-        tracked.CopyTo(Stream.Null);
+        Assert.AreEqual(payload.Length, copied);
+        Assert.AreEqual(payload.Length, destination.Length);
+        Assert.AreEqual(4, received.Count, "one report per chunk plus the trailing partial chunk");
+        for (int i = 0; i < received.Count; i++)
+        {
+            Assert.AreEqual((i + 1) * DxvkInstaller.ChunkSize > payload.Length ? payload.Length : (i + 1) * DxvkInstaller.ChunkSize, received[i].Completed);
+            Assert.AreEqual(payload.Length, received[i].Total);
+        }
 
-        Assert.AreEqual(payload.Length, tracked.Position);
-        Assert.AreEqual(payload.Length, received[^1].Completed);
-        Assert.AreEqual(payload.Length, received[^1].Total);
-        StringAssert.Contains(received[^1].Label, "KB");
+        StringAssert.Contains(received[^1].Label, "100%");
         StringAssert.StartsWith(received[^1].Phase, "Downloading DXVK");
+    }
+
+    [TestMethod]
+    public void CopyWithProgress_Fails_WhenTheSourceStalls()
+    {
+        var collector = new CollectingProgress([]);
+        using var body = new StallStream();
+        using var destination = new MemoryStream();
+
+        IOException? failure = null;
+        try
+        {
+            DxvkInstaller.CopyWithProgress(body, destination, 1024, collector, TimeSpan.FromMilliseconds(50));
+        }
+        catch (IOException exception)
+        {
+            failure = exception;
+        }
+
+        Assert.IsNotNull(failure, "a stalled source should fail the copy");
+        StringAssert.Contains(failure.Message, "stalled");
+    }
+
+    /// <summary>A readable stream that never delivers data, standing in for a stalled connection.</summary>
+    private sealed class StallStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            new(Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(_ => 0, cancellationToken));
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>Records progress synchronously; <see cref="Progress{T}"/> would post to the thread pool.</summary>

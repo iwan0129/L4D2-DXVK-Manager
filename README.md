@@ -66,8 +66,9 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   `d3d9.forceSwapchainMSAA = 2`, `dxvk.enableNvLowLatency2 = True` and
   `d3d9.adapterGroups = True`. The Patch tab shows whether DXVK is already
   installed and offers Install/Remove; Remove deletes both files. The install
-  overlay reports real download progress in bytes (`12.3 MB / 45.6 MB`), not just
-  a step counter.
+  overlay reports real download progress in bytes and percent
+  (`3.1 MB / 17.8 MB (17%)`), and a stalled connection fails after 30 seconds
+  with a clear message instead of hanging.
 - **Responsive UI** — every long operation (building the patched tree, patching
   binaries, launching, DXVK install/remove, refresh) runs off the UI thread and
   shows a progress overlay with the current phase, percentage and file.

@@ -237,16 +237,21 @@ temp directory, copies it over `<dir>\d3d9.dll` and writes `ConfText` to
 optional `Func<Stream>` archive factory, which is the seam the unit tests use to
 feed a synthetic archive instead of the network.
 
-`Install` also accepts an `IProgress<PatchProgress>`. When the download announces
-a `Content-Length`, the body is wrapped in `DxvkInstaller.ProgressStream`, which
-counts the bytes read and reports them as `Completed`/`Total` with a
-`Label` such as `12.3 MB / 45.6 MB`; the overlay shows that label instead of the
-item counters. Without a known length the download reports no byte progress.
+`Install` also accepts an `IProgress<PatchProgress>`. The response body is copied
+to a temporary file by `DxvkInstaller.CopyWithProgress` in `ChunkSize` (64 KB)
+chunks, reporting downloaded bytes after every chunk with a `Label` such as
+`3.1 MB / 17.8 MB (17%)`; the overlay shows that label instead of the item
+counters. Each chunk read runs under a 30-second `ReadTimeout`, so a stalled
+connection fails with "The DXVK download stalled…" instead of hanging the
+overlay. The temporary file lives inside the installer's temp directory and is
+removed with it.
 
 **`TarArchive`** (`Core/Archive/TarArchive.cs`) — a minimal streaming tar reader
 used only by the DXVK installer. It handles ustar and GNU headers, `L` long-name
 members, the ustar prefix field, base-256 sizes and octal size fields, and writes
-only the requested member; every other member is skipped over.
+only the requested member; every other member is skipped over. A member matches
+when its path equals the requested path or ends with it, so the
+`dxvk-<version>/` folder prefix in the published archive is tolerated.
 
 ### 5.4 The Blazor UI (`wwwroot`)
 

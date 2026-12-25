@@ -12,6 +12,13 @@ public static class TarArchive
     public const int BlockSize = 512;
 
     /// <summary>
+    /// Matches a member against the requested path, allowing the release folder prefix that
+    /// <c>dxvk-&lt;version&gt;.tar.gz</c> puts in front of every entry.
+    /// </summary>
+    private static bool Matches(string name, string wanted) =>
+        name == wanted || name.EndsWith("/" + wanted, StringComparison.Ordinal);
+
+    /// <summary>
     /// Reads <paramref name="tarStream"/> and writes the member called
     /// <paramref name="memberName"/> into <paramref name="destinationDirectory"/>.
     /// Returns the written path, or null when the member is not present.
@@ -54,7 +61,7 @@ public static class TarArchive
                 continue;
             }
 
-            if ((typeFlag == '0' || typeFlag == '\0') && Normalize(name) == wanted)
+            if ((typeFlag == '0' || typeFlag == '\0') && Matches(Normalize(name), wanted))
             {
                 Directory.CreateDirectory(destinationDirectory);
                 string target = Path.Combine(destinationDirectory, Path.GetFileName(name));
