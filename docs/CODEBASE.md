@@ -214,8 +214,12 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 **`PatchService`** — the orchestrator between Core and the UI:
 
 - `ResolveGameDirectory()` — settings override first, then `L4D2Targets.FindGameDirectory()`.
-- `Inspect(gameDirectory)` — reports the binaries the game would actually run:
-  staged copies when they exist, otherwise the originals.
+- `Inspect(gameDirectory)` — reports the binaries the game would actually run,
+  following the current mode: with `ReplaceOriginals` on it reads the in-place
+  files, otherwise the staged copies when they exist and the originals otherwise.
+  `InspectStatuses(gameDirectory, replaceOriginals)` is the same logic as a pure
+  static helper, so toggling the checkbox re-evaluates the status instead of
+  keeping the previous mode's reading.
 - `Apply(gameDirectory, path)` — staged mode patches the copy under
   `.laapatched`; replace mode patches in place (with backups) and keeps a
   `.laapatched` copy next to the binary for the launch script.

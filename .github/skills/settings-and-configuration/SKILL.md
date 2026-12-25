@@ -26,7 +26,9 @@ description: Use when changing persisted settings, configuration defaults, JSON 
 - Do not read settings directly from disk elsewhere; go through `SettingsService`.
 - `ReplaceOriginals` changes the meaning of `Inspect`/`Apply`/`Restore` in
   `PatchService` (staged vs in-place). Keep both branches consistent when touching
-  either mode.
+  either mode. Toggling the checkbox must re-evaluate the reported status, so
+  `PatchTab.SetReplaceOriginals` calls `Refresh()` and the mode-dependent logic
+  lives in the pure `PatchService.InspectStatuses`.
 - The WebView2 user-data folder is derived from `SettingsService.DataDirectory`;
   keep it under the same per-user folder.
 

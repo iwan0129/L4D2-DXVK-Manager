@@ -53,11 +53,11 @@ else
     <div class="card" style="margin-top:14px">
         <h2>Launch</h2>
         <p class="muted">
-            @(staged
-                ? $"Patched copies are ready in {PatchService.StagingFolderName}. The original game files are untouched."
-                : replaceOriginals
-                    ? "Launching patches the binaries in place and keeps a patched copy for the launch script."
-                    : "Build the patched tree to run the game from patched copies without replacing the originals. Launch stays disabled until a valid patch exists.")
+            @((replaceOriginals
+                ? "Launching patches the binaries in place and keeps a patched copy for the launch script."
+                : staged
+                    ? $"Patched copies are ready in {PatchService.StagingFolderName}. The original game files are untouched."
+                    : "Build the patched tree to run the game from patched copies without replacing the originals. Launch stays disabled until a valid patch exists."))
         </p>
         <div class="row">
             <button class="btn primary" disabled="@(busy || !canLaunch)" @onclick="Launch">Launch patched</button>

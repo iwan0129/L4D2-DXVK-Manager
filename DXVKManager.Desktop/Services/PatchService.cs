@@ -63,12 +63,20 @@ public sealed class PatchService
     }
 
     /// <summary>
-    /// Reports the state of the binaries the game would actually run: the staged copies when the
-    /// originals are kept intact, otherwise the files in place.
+    /// Reports the state of the binaries the game would actually run, following the current patch
+    /// mode.
     /// </summary>
-    public IReadOnlyList<PeTargetStatus> Inspect(string gameDirectory)
+    public IReadOnlyList<PeTargetStatus> Inspect(string gameDirectory) =>
+        InspectStatuses(gameDirectory, settings.Current.ReplaceOriginals);
+
+    /// <summary>
+    /// Reports the state of the binaries the game would actually run in the given patch mode: the
+    /// staged copies when the originals are kept intact, otherwise the files in place. Switching
+    /// modes therefore re-evaluates the status instead of keeping the previous mode's reading.
+    /// </summary>
+    public static IReadOnlyList<PeTargetStatus> InspectStatuses(string gameDirectory, bool replaceOriginals)
     {
-        if (settings.Current.ReplaceOriginals)
+        if (replaceOriginals)
         {
             return L4D2Targets.Inspect(gameDirectory);
         }
