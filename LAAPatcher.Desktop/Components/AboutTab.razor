@@ -23,7 +23,10 @@
     <p class="muted">
         <strong>DXVK.</strong> Installs the 32-bit <code>d3d9.dll</code> wrapper and a tuned
         <code>dxvk.conf</code> into <code>.laapatched</code>, or next to <code>left4dead2.exe</code>
-        when no patched tree exists. The newest published DXVK release is resolved from the GitHub
+        when no patched tree exists. The configuration sets
+        <code>d3d9.maxFrameLatency = 1</code>, <code>d3d9.textureMemory = 1024</code>,
+        <code>dxvk.enableNvLowLatency2 = True</code> and <code>d3d9.adapterGroups = True</code>.
+        The newest published DXVK release is resolved from the GitHub
         releases API, with a pinned fallback when the lookup fails, and an installed version marker
         prevents downgrades.
     </p>

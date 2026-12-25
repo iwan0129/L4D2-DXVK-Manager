@@ -69,9 +69,9 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   `.laapatched` when a patched tree exists, otherwise the game folder next to
   `left4dead2.exe` — and writes a `dxvk.conf` beside it with
   `d3d9.maxFrameLatency = 1`, `d3d9.textureMemory = 1024`,
-  `d3d9.forceSwapchainMSAA = 2`, `dxvk.enableNvLowLatency2 = True` and
-  `d3d9.adapterGroups = True`. When the API cannot be reached the installer
-  falls back to the pinned release and says so in the result message. An
+  `dxvk.enableNvLowLatency2 = True` and `d3d9.adapterGroups = True`. When the
+  API cannot be reached the installer falls back to the pinned release and says
+  so in the result message. An
   existing install is never downgraded: the version is recorded in a
   `dxvk.version` side-car and the install is skipped when it is not newer. The
   Patch tab shows whether DXVK is already installed and offers Install/Remove;

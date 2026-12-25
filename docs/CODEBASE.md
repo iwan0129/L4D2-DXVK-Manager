@@ -252,7 +252,10 @@ into the patch folder. `Inspect` reports whether `d3d9.dll`, `dxvk.conf` and the
 downloads the resolved release archive, gunzips it, pulls the single
 `x32/d3d9.dll` member out with `TarArchive` into a temp directory, copies it
 over `<dir>\d3d9.dll`, writes `ConfText` to `<dir>\dxvk.conf` and the release
-version to `<dir>\dxvk.version`. `Remove` deletes all three. The constructor
+version to `<dir>\dxvk.version`. `Remove` deletes all three. The generated
+configuration carries exactly four settings: `d3d9.maxFrameLatency = 1`,
+`d3d9.textureMemory = 1024`, `dxvk.enableNvLowLatency2 = True` and
+`d3d9.adapterGroups = True`. The constructor
 takes an optional `Func<Stream>` archive factory and an optional
 `DxvkReleaseResolver`, which are the seams the unit tests use to feed a
 synthetic archive and a canned API response instead of the network.
