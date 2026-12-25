@@ -54,10 +54,10 @@ else
         <p class="muted">
             @(staged
                 ? $"Patched copies are ready in {PatchService.StagingFolderName}. The original game files are untouched."
-                : "Build the patched tree to run the game from patched copies without replacing the originals.")
+                : "Build the patched tree to run the game from patched copies without replacing the originals. Launch stays disabled until a valid patch exists.")
         </p>
         <div class="row">
-            <button class="btn primary" disabled="@busy" @onclick="Launch">Launch patched</button>
+            <button class="btn primary" disabled="@(busy || !staged)" @onclick="Launch">Launch patched</button>
             <button class="btn" disabled="@busy" @onclick="Rebuild">@(staged ? "Rebuild patched tree" : "Build patched tree")</button>
         </div>
         <label class="row" style="margin-top:10px">
@@ -239,18 +239,26 @@ else
         });
     }
 
+    /// <summary>
+    /// Launches the staged executable, but only after confirming a valid patch is present. When it
+    /// is not, the state is refreshed so the button disables itself instead of launching.
+    /// </summary>
     private Task Launch()
     {
-        if (gameDirectory is null)
-        {
-            return Task.CompletedTask;
-        }
-
         string? dir = gameDirectory;
         if (dir is null)
         {
             return Task.CompletedTask;
         }
+
+        if (!PatchService.StagingIsCurrent(dir))
+        {
+            staged = false;
+            AppendMessage("No valid patch is installed - build the patched tree before launching.");
+            Refresh();
+            return Task.CompletedTask;
+        }
+
         return RunAsync("Launching game", async progress =>
         {
             progress.Report(new PatchProgress(0, 1, string.Empty, "Starting patched executable"));

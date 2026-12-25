@@ -56,7 +56,8 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   files before launching, plus the ready-made Steam launch option
   `"<game>\l4d2_laa.bat" %command%`.
 - **Direct launch** — can start the staged executable itself with configurable
-  launch arguments (default `-noms -steam`).
+  launch arguments (default `-noms -steam`). The Launch button stays disabled
+  until a valid patch is installed, and re-checks on click.
 - **DXVK** — downloads the [DXVK 3.2.1](https://github.com/doitsujin/dxvk/releases)
   release archive, extracts only the 32-bit `x32/d3d9.dll` wrapper (the game is
   32-bit) into the patch folder — `.laapatched` when a patched tree exists,
