@@ -339,6 +339,13 @@ instead of starting an unpatched process. It then passes the checkbox state to
 without building the staged tree. `LoadSteamArguments` fills the launch-argument field from
 `PatchService.SteamLaunchArguments()`.
 
+Each target row also carries a **Revert** button next to "Apply LAA", and the
+button row carries **Revert all**, wired to `RevertOne`/`RevertAll` →
+`PatchService.Restore`. Both are gated by `PatchService.CanRevert`, which follows
+the mode the same way `Restore` does: the staged copy in folder mode, the
+`.laabak` backup or `.laapatched` copy in place when the originals are replaced.
+"Revert all" is enabled while any target passes that gate and restores only those.
+
 ---
 
 ## 6. End-to-end patch flow

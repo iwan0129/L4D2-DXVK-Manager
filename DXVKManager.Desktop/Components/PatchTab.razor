@@ -41,12 +41,18 @@ else
                     @onclick="() => PatchOne(target.Path)">
                 Apply LAA
             </button>
+            <button class="btn" disabled="@(busy || !PatchService.CanRevert(gameDirectory, target.Path, replaceOriginals))"
+                    @onclick="() => RevertOne(target.Path)">
+                Revert
+            </button>
         </div>
     }
 
     <div class="row" style="margin-top:12px">
         <button class="btn primary" disabled="@(busy || statuses.All(s => !s.Patchable))"
                 @onclick="PatchAll">Apply to all</button>
+        <button class="btn" disabled="@(busy || statuses.All(s => !PatchService.CanRevert(gameDirectory, s.Path, replaceOriginals)))"
+                @onclick="RevertAll">Revert all</button>
         <button class="btn" disabled="@busy" @onclick="RefreshAsync">Refresh</button>
     </div>
 
@@ -327,6 +333,64 @@ else
         {
             PatchOutcome outcome = await Task.Run(() => Patches.Apply(dir, path, progress));
             Append(outcome);
+        });
+    }
+
+    /// <summary>
+    /// Undoes the patch for one binary: the staged copy in folder mode, otherwise the in-place
+    /// backup. The status list is refreshed so the row reflects the reverted binary.
+    /// </summary>
+    private Task RevertOne(string path)
+    {
+        if (gameDirectory is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        string? dir = gameDirectory;
+        if (dir is null)
+        {
+            return Task.CompletedTask;
+        }
+        return RunAsync("Reverting binary", async progress =>
+        {
+            progress.Report(new PatchProgress(0, 1, path, "Reverting binary"));
+            PatchOutcome outcome = await Task.Run(() => Patches.Restore(dir, path));
+            progress.Report(new PatchProgress(1, 1, path, "Reverting binary"));
+            Append(outcome);
+        });
+    }
+
+    /// <summary>
+    /// Undoes the patch for every binary that has something to restore in the current mode.
+    /// </summary>
+    private Task RevertAll()
+    {
+        if (gameDirectory is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        string? dir = gameDirectory;
+        if (dir is null)
+        {
+            return Task.CompletedTask;
+        }
+        bool replace = replaceOriginals;
+        string[] paths = statuses
+            .Where(s => PatchService.CanRevert(dir, s.Path, replace))
+            .Select(s => s.Path)
+            .ToArray();
+
+        return RunAsync("Reverting binaries", async progress =>
+        {
+            int index = 0;
+            foreach (string path in paths)
+            {
+                PatchOutcome outcome = await Task.Run(() => Patches.Restore(dir, path));
+                Append(outcome);
+                index++;
+            }
         });
     }
 

@@ -272,6 +272,15 @@ public sealed class PatchService
         }
     }
 
+    /// <summary>
+    /// Whether <see cref="Restore"/> has anything to undo for <paramref name="path"/> in the given
+    /// mode: the staged copy in folder mode, otherwise the backup and patched copy taken in place.
+    /// </summary>
+    public static bool CanRevert(string gameDirectory, string path, bool replaceOriginals) =>
+        replaceOriginals
+            ? File.Exists(path + Core.Pe.LaaPatcher.BackupSuffix) || File.Exists(PatchedSuffix(path))
+            : File.Exists(StagedPath(gameDirectory, path));
+
     public PatchOutcome Restore(string gameDirectory, string path)
     {
         if (!settings.Current.ReplaceOriginals)

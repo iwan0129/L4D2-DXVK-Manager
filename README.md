@@ -103,6 +103,8 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   shows a progress overlay with the current phase, percentage and file.
   "Apply to all" builds the patched tree first when the folder variant is in
   use, so every copy is handled consistently.
+  **Revert** and **Revert all** undo the patch, enabled only when the current
+  mode has something to undo — the staged copy, or the backup taken in place.
 - **Settings persistence** — game override, backups, launch script name, launch
   arguments, replace-originals mode and window geometry are stored in
   `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json` — the data folder keeps its
