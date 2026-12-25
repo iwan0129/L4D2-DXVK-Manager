@@ -60,11 +60,43 @@ jobs:
           $version = '${{ steps.tag.outputs.name }}'
           Compress-Archive -Path publish\* -DestinationPath "L4D2-LAA-Patcher-$version-win-x64.zip" -CompressionLevel Optimal
 
-      - name: Create GitHub release
+      # Idempotent: re-running the workflow for a tag that already has a release
+      # updates that release in place instead of failing on the duplicate tag.
+      - name: Create or update GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $version = '${{ steps.tag.outputs.name }}'
           $zip = "L4D2-LAA-Patcher-$version-win-x64.zip"
-          gh release create $version $zip --title "L4D2 LAA Patcher $version" --generate-notes
+          $title = "L4D2 LAA Patcher $version"
+
+          # gh writes "release not found" to stderr, which would throw under
+          # ErrorActionPreference = Stop, so probe with it relaxed.
+          $previous = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          gh release view $version 2> $null | Out-Null
+          $exists = $LASTEXITCODE -eq 0
+          $ErrorActionPreference = $previous
+
+          if ($exists) {
+            Write-Host "Release $version already exists; updating it in place."
+            $repo = '${{ github.repository }}'
+            $notes = "gh api repos/$repo/releases/generate-notes -f tag_name=$version --jq .body" | Invoke-Expression
+            # generate-notes only yields a changelog when the tag has commits the
+            # previous release did not; otherwise keep whatever notes are already
+            # written on the release rather than replacing them with a stub.
+            $substantive = -not [string]::IsNullOrWhiteSpace($notes) -and
+              ($notes -replace '\*\*Full Changelog\*\*:.*', '').Trim().Length -gt 0
+            if ($substantive) {
+              Set-Content -Path notes.md -Value $notes -Encoding UTF8
+              gh release edit $version --title $title --notes-file notes.md
+            } else {
+              gh release edit $version --title $title
+            }
+            gh release upload $version $zip --clobber
+          } else {
+            Write-Host "Creating release $version."
+            gh release create $version $zip --title $title --generate-notes
+          }
