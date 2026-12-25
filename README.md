@@ -44,6 +44,7 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 - [Configuration](#configuration)
 - [Testing](#testing)
 - [Codebase guide](#codebase-guide)
+- [GitHub repository](https://github.com/iwan0129/L4D2-DXVK-Manager)
 
 ## Features
 
