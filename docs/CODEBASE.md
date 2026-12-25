@@ -224,6 +224,9 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   Returns `StagingResult(directory, patchedCount, problems)`.
 - `StagingIsCurrent(gameDirectory)` — true when every staged target exists and
   carries the LAA flag.
+- `CanLaunch` / `LaunchNeedsBuild` — the static gates behind the Launch button:
+  the former decides whether it is enabled, the latter whether a click must
+  refuse because the folder-variant tree is missing or stale.
 - `LaunchPatched(gameDirectory, arguments)` — rebuilds staging if stale, then
   starts the staged `left4dead2.exe` with the staging directory as working
   directory and the configured arguments.
@@ -310,10 +313,12 @@ runs the work on `Task.Run`, and marshals `PatchProgress` reports back with
 overlay (phase, percentage, current file) driven by those values, styled by the
 `.progress-overlay` / `.progress-track` / `.progress-fill` rules in `app.css`.
 `PatchAll` builds the staged tree first when `ReplaceOriginals` is off, so
-"Apply to all" and "Build patched tree" stay consistent. `Launch` checks
-`PatchService.StagingIsCurrent` first and, when the patch is missing or stale,
-clears `staged` and refreshes so the button disables itself instead of starting
-an unpatched process. `LoadSteamArguments` fills the launch-argument field from
+"Apply to all" and "Build patched tree" stay consistent. The button's gate is
+`PatchService.CanLaunch`, which needs only a resolved game folder when
+`ReplaceOriginals` is on and otherwise also requires a current staged tree;
+`Launch` re-checks with `PatchService.LaunchNeedsBuild` and, when the patch is
+missing or stale, clears `staged` and refreshes so the button disables itself
+instead of starting an unpatched process. `LoadSteamArguments` fills the launch-argument field from
 `PatchService.SteamLaunchArguments()`.
 
 ---
@@ -333,7 +338,8 @@ an unpatched process. `LoadSteamArguments` fills the launch-argument field from
    launch option (`BuildLaunchOption`) into Steam's launch options, so every
    launch re-applies the patch and survives "verify integrity".
 5. Or the user launches directly with `LaunchPatched` — the button is enabled
-   only while `StagingIsCurrent` holds, and re-checks on click.
+   whenever a game folder is resolved and either `ReplaceOriginals` is on or
+   `StagingIsCurrent` holds, and re-checks on click.
 6. Optionally the user installs DXVK from the Patch tab; the wrapper lands in
    whichever folder currently holds the patch.
 

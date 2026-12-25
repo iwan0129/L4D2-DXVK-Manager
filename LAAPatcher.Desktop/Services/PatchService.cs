@@ -194,6 +194,21 @@ public sealed class PatchService
         return true;
     }
 
+    /// <summary>
+    /// Whether "Launch patched" may run. <see cref="LaunchPatched"/> builds the staged tree on
+    /// demand, so a current tree is only required when the originals are left in place; with
+    /// <c>ReplaceOriginals</c> on, a resolved game directory is enough.
+    /// </summary>
+    public static bool CanLaunch(string? gameDirectory, bool replaceOriginals, bool staged) =>
+        gameDirectory is not null && (replaceOriginals || staged);
+
+    /// <summary>
+    /// Whether launching from <paramref name="gameDirectory"/> is safe without building anything
+    /// first: always true with the originals replaced, otherwise only with a current staged tree.
+    /// </summary>
+    public static bool LaunchNeedsBuild(string? gameDirectory, bool replaceOriginals) =>
+        gameDirectory is not null && !replaceOriginals && !StagingIsCurrent(gameDirectory);
+
     /// <summary>Starts the staged, patched executable with the game directory as working directory.</summary>
     public LaunchResult LaunchPatched(string gameDirectory, string? arguments = null)
     {

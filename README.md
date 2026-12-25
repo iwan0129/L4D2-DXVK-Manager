@@ -56,8 +56,11 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   files before launching, plus the ready-made Steam launch option
   `"<game>\l4d2_laa.bat" %command%`.
 - **Direct launch** — can start the staged executable itself with configurable
-  launch arguments (default `-noms -steam`). The Launch button stays disabled
-  until a valid patch is installed, and re-checks on click.
+  launch arguments (default `-noms -steam`). With *Replace the original
+  binaries* off, the Launch button stays disabled until a valid patched tree is
+  installed and re-checks on click; with it on, launching patches in place and
+  builds the tree on demand, so the button is enabled as soon as the game folder
+  is found.
 - **Steam launch options reader** — `Load Steam options` reads the per-game
   launch options Steam has stored for AppID 550
   (`%LOCALAPPDATA%\Steam\userdata\<id>\config\config.vdf`) and fills the launch
