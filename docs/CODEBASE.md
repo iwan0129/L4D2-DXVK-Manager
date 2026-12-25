@@ -57,7 +57,9 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 │   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
 │   ├── GameTreeMirror.cs          # NTFS hard-link staging mirror, progress-aware
 │   ├── PatchProgress.cs           # progress record for staging and patching
-│   └── Dxvk.cs                    # DXVK wrapper install / inspect / remove
+│   ├── Dxvk.cs                    # DXVK wrapper install / inspect / remove
+│   ├── DxvkRelease.cs             # newest-release resolution from the GitHub API
+│   └── DxvkVersion.cs             # dotted-version comparison for the downgrade guard
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
     ├── LAAPatcher.cs              # Inspect / Apply / Restore, .laabak backups
@@ -239,18 +241,35 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   tree exists, otherwise the game folder.
 - `InspectDxvk` / `InstallDxvk` / `RemoveDxvk` — thin wrappers over
   `DxvkInstaller`, all routed through `DxvkDirectory`; the first and last are
-  static.
+  static. `PatchService` also supplies the `Action<string>` log sink that routes
+  every DXVK step to the bounded `startup.log`.
 - `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
   `IProgress<PatchProgress>` so the UI can report phase, count and current file.
 
 **`DxvkInstaller`** (`Core/Game/Dxvk.cs`) — installs DXVK's Direct3D 9 wrapper
-into the patch folder. `Inspect` reports whether `d3d9.dll` and `dxvk.conf` are
-present; `Install` downloads `https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz`,
-gunzips it, pulls the single `x32/d3d9.dll` member out with `TarArchive` into a
-temp directory, copies it over `<dir>\d3d9.dll` and writes `ConfText` to
-`<dir>\dxvk.conf`. `Remove` deletes both files. The constructor takes an
-optional `Func<Stream>` archive factory, which is the seam the unit tests use to
-feed a synthetic archive instead of the network.
+into the patch folder. `Inspect` reports whether `d3d9.dll`, `dxvk.conf` and the
+`dxvk.version` marker are present, plus the recorded version; `Install`
+downloads the resolved release archive, gunzips it, pulls the single
+`x32/d3d9.dll` member out with `TarArchive` into a temp directory, copies it
+over `<dir>\d3d9.dll`, writes `ConfText` to `<dir>\dxvk.conf` and the release
+version to `<dir>\dxvk.version`. `Remove` deletes all three. The constructor
+takes an optional `Func<Stream>` archive factory and an optional
+`DxvkReleaseResolver`, which are the seams the unit tests use to feed a
+synthetic archive and a canned API response instead of the network.
+
+**`DxvkReleaseResolver`** (`Core/Game/DxvkRelease.cs`) — asks
+`https://api.github.com/repos/doitsujin/dxvk/releases/latest` (no token, with a
+`User-Agent` and a 30-second timeout) for `tag_name`, strips the leading `v` and
+builds the `dxvk-<version>.tar.gz` asset URL. `TryLatest` returns `null` on any
+network, timeout or JSON failure, and `DxvkInstaller.ResolveRelease` then uses
+the pinned `DxvkInstaller.Version` and reports it as
+`pinned fallback release v<version>` so the install message names the source.
+`DxvkVersion.IsNewer` compares dotted numeric versions; when the marker holds a
+version that is not older than the resolved one, `Install` succeeds without
+touching the files. Both the resolver and the installer accept an
+`Action<string>` log sink, so every step — lookup, resolution, download size and
+completion, extraction, the written paths, removals and failures — lands in the
+bounded startup log.
 
 `Install` also accepts an `IProgress<PatchProgress>`. The response body is copied
 to a temporary file by `DxvkInstaller.CopyWithProgress` in `ChunkSize` (64 KB)
@@ -362,7 +381,11 @@ tags.
 `x32` wrapper plus the generated `dxvk.conf`, overwriting an existing wrapper,
 failure when the archive has no `x32` member or the folder is missing, removal,
 `Inspect`, the documented configuration text, the `dxvk-<version>/` folder
-prefix, per-chunk download progress, and the stall timeout.
+prefix, per-chunk download progress, the stall timeout, installing from a
+mocked `releases/latest` response, the pinned fallback when that request fails,
+the downgrade guard and its upgrade counterpart, removal of the version marker,
+and the per-step log. `DxvkReleaseTests.cs` covers tag parsing, the archive URL,
+a malformed payload, and `DxvkVersion` comparisons.
 
 `DxvkDirectoryTests.cs` pins the install-location rule: `.laapatched` when a
 patched tree exists, the game folder otherwise. `GameTreeMirrorTests.cs` covers
