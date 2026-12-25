@@ -13,7 +13,7 @@ namespace LAAPatcher.Desktop.Tests;
 public class DxvkInstallerTests
 {
     [TestMethod]
-    public void Install_ExtractsTheX32Wrapper_AndWritesTheConfiguration()
+    public void InstallExtractsTheX32WrapperAndWritesTheConfiguration()
     {
         string game = CreateGameDirectory();
         DxvkInstaller installer = CreateInstaller(("x64/d3d9.dll", "x64"), ("x32/d3d9.dll", "x32-payload"), ("dxvk.conf", "shipped"));
@@ -36,7 +36,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_OverwritesAnExistingWrapper()
+    public void InstallOverwritesAnExistingWrapper()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DxvkInstaller.DllPath(game), "old");
@@ -54,7 +54,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_Fails_WhenTheArchiveHasNoX32Member()
+    public void InstallFailsWhenTheArchiveHasNoX32Member()
     {
         string game = CreateGameDirectory();
         try
@@ -71,7 +71,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_Fails_WhenTheGameFolderIsMissing()
+    public void InstallFailsWhenTheGameFolderIsMissing()
     {
         string missing = Path.Combine(Path.GetTempPath(), "laa-dxvk-missing-" + Guid.NewGuid().ToString("N"));
         DxvkResult result = CreateInstaller().Install(missing);
@@ -81,7 +81,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Remove_DeletesTheWrapperAndTheConfiguration()
+    public void RemoveDeletesTheWrapperAndTheConfiguration()
     {
         string game = CreateGameDirectory();
         DxvkInstaller installer = CreateInstaller(("x32/d3d9.dll", "x32-payload"));
@@ -102,7 +102,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Remove_Reports_WhenNothingIsInstalled()
+    public void RemoveReportsWhenNothingIsInstalled()
     {
         string game = CreateGameDirectory();
         try
@@ -119,7 +119,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Inspect_DetectsAPreExistingWrapper()
+    public void InspectDetectsAPreExistingWrapper()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DxvkInstaller.DllPath(game), "x32-payload");
@@ -137,7 +137,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void ConfText_CarriesTheDocumentedSettings()
+    public void ConfTextCarriesTheDocumentedSettings()
     {
         Assert.IsTrue(DxvkInstaller.ConfLines.SequenceEqual(
         [
@@ -152,7 +152,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_FindsTheWrapper_BeneathTheReleaseFolderPrefix()
+    public void InstallFindsTheWrapperBeneathTheReleaseFolderPrefix()
     {
         // The published dxvk-<version>.tar.gz prefixes every entry with the release folder.
         string game = CreateGameDirectory();
@@ -171,7 +171,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void CopyWithProgress_ReportsBytesAfterEveryChunk()
+    public void CopyWithProgressReportsBytesAfterEveryChunk()
     {
         byte[] payload = new byte[DxvkInstaller.ChunkSize * 3 + 17];
         new Random(7).NextBytes(payload);
@@ -196,7 +196,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void CopyWithProgress_Fails_WhenTheSourceStalls()
+    public void CopyWithProgressFailsWhenTheSourceStalls()
     {
         var collector = new CollectingProgress([]);
         using var body = new StallStream();
@@ -217,7 +217,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_UsesTheNewestRelease_WhenTheApiIsReachable()
+    public void InstallUsesTheNewestReleaseWhenTheApiIsReachable()
     {
         string game = CreateGameDirectory();
         DxvkInstaller installer = CreateInstaller(
@@ -240,7 +240,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_FallsBackToThePinnedVersion_WhenTheApiFails()
+    public void InstallFallsBackToThePinnedVersionWhenTheApiFails()
     {
         string game = CreateGameDirectory();
         DxvkInstaller installer = new(
@@ -263,7 +263,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_NeverDowngradesAnExistingInstall()
+    public void InstallNeverDowngradesAnExistingInstall()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DxvkInstaller.VersionPath(game), "2.4\n");
@@ -285,7 +285,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_UpgradesAnOlderInstall()
+    public void InstallUpgradesAnOlderInstall()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DxvkInstaller.VersionPath(game), "1.10.2\n");
@@ -308,7 +308,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Remove_AlsoDeletesTheVersionMarker()
+    public void RemoveAlsoDeletesTheVersionMarker()
     {
         string game = CreateGameDirectory();
         DxvkInstaller installer = CreateInstaller(("x32/d3d9.dll", "payload"));
@@ -327,7 +327,7 @@ public class DxvkInstallerTests
     }
 
     [TestMethod]
-    public void Install_LogsEveryStep_WhenALogSinkIsSupplied()
+    public void InstallLogsEveryStepWhenALogSinkIsSupplied()
     {
         string game = CreateGameDirectory();
         var lines = new List<string>();
@@ -383,14 +383,6 @@ public class DxvkInstallerTests
     }
 
     /// <summary>Records progress synchronously; <see cref="Progress{T}"/> would post to the thread pool.</summary>
-    private sealed class CollectingProgress : IProgress<PatchProgress>
-    {
-        private readonly List<PatchProgress> received;
-
-        public CollectingProgress(List<PatchProgress> received) => this.received = received;
-
-        public void Report(PatchProgress value) => received.Add(value);
-    }
 
     private static DxvkInstaller CreateInstaller(params (string Name, string Content)[] members) =>
         new(() => BuildArchive(members));

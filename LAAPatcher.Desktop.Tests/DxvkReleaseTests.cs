@@ -8,7 +8,7 @@ namespace LAAPatcher.Desktop.Tests;
 public class DxvkReleaseTests
 {
     [TestMethod]
-    public void Parse_ReadsTheTagAndBuildsTheArchiveUrl()
+    public void ParseReadsTheTagAndBuildsTheArchiveUrl()
     {
         DxvkReleaseInfo? release = DxvkReleaseResolver.Parse("""{"tag_name":"v2.5.1","assets":[]}""");
 
@@ -19,7 +19,7 @@ public class DxvkReleaseTests
     }
 
     [TestMethod]
-    public void Parse_ReturnsNull_WhenThePayloadHasNoUsableTag()
+    public void ParseReturnsNullWhenThePayloadHasNoUsableTag()
     {
         Assert.IsNull(DxvkReleaseResolver.Parse("""{"assets":[]}"""));
         Assert.IsNull(DxvkReleaseResolver.Parse("""{"tag_name":"nightly"}"""));
@@ -27,7 +27,7 @@ public class DxvkReleaseTests
     }
 
     [TestMethod]
-    public void TryLatest_ReturnsNull_WhenTheRequestFails()
+    public void TryLatestReturnsNullWhenTheRequestFails()
     {
         var resolver = new DxvkReleaseResolver(() => throw new HttpRequestException("offline"));
 
@@ -35,7 +35,7 @@ public class DxvkReleaseTests
     }
 
     [TestMethod]
-    public void TryLatest_ReturnsNull_WhenThePayloadIsNotJson()
+    public void TryLatestReturnsNullWhenThePayloadIsNotJson()
     {
         var resolver = new DxvkReleaseResolver(() => "not json");
 
@@ -43,7 +43,7 @@ public class DxvkReleaseTests
     }
 
     [TestMethod]
-    public void VersionFromTag_StripsTheLeadingV()
+    public void VersionFromTagStripsTheLeadingV()
     {
         Assert.AreEqual("2.5.1", DxvkReleaseResolver.VersionFromTag("v2.5.1"));
         Assert.AreEqual("2.5.1", DxvkReleaseResolver.VersionFromTag("V2.5.1"));
@@ -52,7 +52,7 @@ public class DxvkReleaseTests
     }
 
     [TestMethod]
-    public void IsNewer_CompairsDottedVersions()
+    public void IsNewerCompairsDottedVersions()
     {
         Assert.IsTrue(DxvkVersion.IsNewer("2.0", "1.10.2"));
         Assert.IsTrue(DxvkVersion.IsNewer("1.10.3", "1.10.2"));

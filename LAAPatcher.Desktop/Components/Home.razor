@@ -3,6 +3,7 @@
 <div class="tabs">
     <button class="tab @(tab == 0 ? "active" : null)" @onclick="() => tab = 0">Patch</button>
     <button class="tab @(tab == 1 ? "active" : null)" @onclick="() => tab = 1">Steam launch option</button>
+    <button class="tab @(tab == 2 ? "active" : null)" @onclick="() => tab = 2">About</button>
 </div>
 
 <div class="tab-body">
@@ -10,9 +11,13 @@
     {
         <PatchTab />
     }
-    else
+    else if (tab == 1)
     {
         <LaunchOptionTab />
+    }
+    else
+    {
+        <AboutTab />
     }
 </div>
 

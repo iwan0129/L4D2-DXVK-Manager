@@ -69,7 +69,7 @@ LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 ├── Services/
 │   ├── PatchService.cs            # staging, launch script, launch, restore
 │   └── SettingsService.cs         # persisted PatcherSettings JSON
-├── Components/                    # Home, PatchTab, LaunchOptionTab, ProgressOverlay
+├── Components/                    # Home, PatchTab, LaunchOptionTab, AboutTab, ProgressOverlay
 ├── MainWindow.xaml(.cs)           # borderless chrome, bounds persistence
 ├── Scripts/app.ts                 # TypeScript interop source
 ├── package.json / tsconfig.json   # TypeScript build configuration
