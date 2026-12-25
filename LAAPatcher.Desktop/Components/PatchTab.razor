@@ -60,7 +60,7 @@ else
             Replace the original binaries instead of using the patched tree
         </label>
         <div class="row" style="margin-top:10px">
-            <input class="input" style="flex:1" value="@launchArguments" placeholder="Launch arguments"
+            <input type="text" value="@launchArguments" placeholder="Launch arguments"
                    disabled="@busy"
                    @onchange="e => SetLaunchArguments(e.Value as string)" />
             <button class="btn" disabled="@busy" @onclick="LoadSteamArguments">Load Steam options</button>
