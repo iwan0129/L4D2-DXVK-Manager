@@ -27,7 +27,7 @@ public sealed class DxvkReleaseResolver
     private static HttpClient CreateHttp()
     {
         HttpClient client = new() { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("L4D2-LAA-Patcher", "1.0"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("L4D2-DXVK-Manager", "1.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }

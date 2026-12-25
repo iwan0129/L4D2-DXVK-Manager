@@ -6,7 +6,7 @@
         xmlns:forms="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         mc:Ignorable="d"
-        Title="L4D2 LAA Patcher" Background="#101114" Foreground="#F3F4F6" Icon="pack://application:,,,/Resources/LAAPatcher.ico"
+        Title="L4D2 DXVK Manager" Background="#101114" Foreground="#F3F4F6" Icon="pack://application:,,,/Resources/DxvkManager.ico"
         Height="640" Width="940" MinHeight="480" MinWidth="620" WindowStyle="None" ResizeMode="CanResize"
         StateChanged="OnWindowStateChanged">
     <shell:WindowChrome.WindowChrome>
@@ -66,10 +66,10 @@
                     <StackPanel Grid.Column="0" Margin="12,0,0,0" Orientation="Horizontal"
                                 VerticalAlignment="Center">
                         <Image Width="16" Height="16"
-                               Source="pack://application:,,,/Resources/LAAPatcher.ico" />
+                               Source="pack://application:,,,/Resources/DxvkManager.ico" />
                         <TextBlock Margin="8,0,0,0" VerticalAlignment="Center"
                                    FontSize="13" FontWeight="SemiBold" Foreground="#D7D7DE"
-                                   Text="L4D2 LAA Patcher" />
+                                   Text="L4D2 DXVK Manager" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Button Style="{StaticResource WindowControlButtonStyle}"

@@ -62,7 +62,7 @@ public sealed class DxvkInstaller
 
     private void Log(string message) => log?.Invoke(message);
 
-    static DxvkInstaller() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("L4D2-LAA-Patcher");
+    static DxvkInstaller() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("L4D2-DXVK-Manager");
 
     /// <summary>The DXVK configuration written next to the wrapper.</summary>
     public static IReadOnlyList<string> ConfLines { get; } =

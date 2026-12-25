@@ -1,9 +1,9 @@
-# L4D2 LAA Patcher
+# L4D2 DXVK Manager
 
-[![CI](https://github.com/iwan0129/L4D2-LAA-Patcher/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-LAA-Patcher/actions/workflows/ci.yml)
+[![CI](https://github.com/iwan0129/L4D2-DXVK-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/iwan0129/L4D2-DXVK-Manager/actions/workflows/ci.yml)
 
 <p align="center">
-  <img src="LAAPatcher.Desktop/Resources/LAAPatcher.png" alt="L4D2 LAA Patcher logo" width="144">
+  <img src="LAAPatcher.Desktop/Resources/DxvkManager.png" alt="L4D2 DXVK Manager logo" width="144">
 </p>
 
 <p align="center">
@@ -93,7 +93,8 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   use, so every copy is handled consistently.
 - **Settings persistence** — game override, backups, launch script name, launch
   arguments, replace-originals mode and window geometry are stored in
-  `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`.
+  `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json` — the data folder keeps its
+  pre-rename name so existing settings survive the upgrade.
 - **Bounded logging** — a 10 MB-capped log file in the data directory, trimmed
   instead of growing unbounded.
 - **About tab** — an in-app summary of what the patcher does (LAA patching,

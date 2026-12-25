@@ -45,7 +45,11 @@ public sealed class SettingsService
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    /// <summary>The per-user folder holding the settings, the startup log and the WebView2 cache.</summary>
+    /// <summary>
+    /// The per-user folder holding the settings, the startup log and the WebView2 cache. The name
+    /// predates the product rename to L4D2 DXVK Manager and is kept so existing settings, logs and
+    /// cache survive the upgrade instead of being orphaned under a new folder.
+    /// </summary>
     public static string DataDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "L4D2 LAA Patcher");

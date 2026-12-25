@@ -1,9 +1,9 @@
 ---
 name: laa-patcher-development
-description: Use when exploring or changing L4D2 LAA Patcher's PE patching, game discovery, staging, settings, desktop UI, logging, build, tests, or documentation.
+description: Use when exploring or changing L4D2 DXVK Manager's PE patching, game discovery, staging, settings, desktop UI, logging, build, tests, or documentation.
 ---
 
-# L4D2 LAA Patcher development
+# L4D2 DXVK Manager development
 
 ## Project boundaries
 
@@ -31,4 +31,4 @@ description: Use when exploring or changing L4D2 LAA Patcher's PE patching, game
 - Build with `dotnet build LAAPatcher.Desktop/LAAPatcher.Desktop.csproj`.
 - Run the .NET suite with `dotnet test LAAPatcher.Desktop.Tests/LAAPatcher.Desktop.Tests.csproj` and the interop suite with `npm test --prefix LAAPatcher.Desktop`.
 - Publish is single-file, self-contained `win-x64`; keep `IncludeAllContentForSelfExtract` — removing it breaks the published exe at startup.
-- CI (`.github/workflows/ci.yml`) runs npm ci/build/test plus the .NET build and tests; releases (`.github/workflows/release.yml`) are tag-driven (`v*`) and upload `L4D2-LAA-Patcher-<version>-win-x64.zip`.
+- CI (`.github/workflows/ci.yml`) runs npm ci/build/test plus the .NET build and tests; releases (`.github/workflows/release.yml`) are tag-driven (`v*`) and upload `L4D2-DXVK-Manager-<version>-win-x64.zip`.

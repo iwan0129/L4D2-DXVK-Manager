@@ -1,6 +1,6 @@
-# L4D2 LAA Patcher — Codebase Documentation
+# L4D2 DXVK Manager — Codebase Documentation
 
-Reference documentation for the L4D2 LAA Patcher codebase: what each project does, how
+Reference documentation for the L4D2 DXVK Manager codebase: what each project does, how
 the patching pipeline flows, and how the desktop application is wired together.
 
 > The user-facing feature documentation lives in [README.md](../README.md); this document
@@ -26,7 +26,7 @@ the patching pipeline flows, and how the desktop application is wired together.
 
 ## 1. Overview
 
-L4D2 LAA Patcher is a single-surface Windows desktop app: a WPF window hosting a
+L4D2 DXVK Manager is a single-surface Windows desktop app: a WPF window hosting a
 Blazor WebView UI that patches Left 4 Dead 2's 32-bit binaries with the
 `LargeAddressAware` flag.
 
@@ -75,7 +75,7 @@ LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 ├── package.json / tsconfig.json   # TypeScript build configuration
 ├── Install-TypeScript.ps1         # bootstraps Node.js + npm dependencies
 ├── wwwroot/                       # Blazor UI (index.html, app.css, compiled app.js)
-└── Resources/                     # LAAPatcher.ico, app.manifest
+└── Resources/                     # DxvkManager.ico, app.manifest
 
 LAAPatcher.Desktop.Tests/          # MSTest suite for the PE layer and DXVK
 └── JavaScript/                    # node --test suite for the compiled interop
@@ -205,7 +205,7 @@ SensorOverlay chrome:
 ### 5.3 Services (`Services`)
 
 **`SettingsService`** — persists `PatcherSettings` as indented JSON to
-`%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`. Every setter replaces the whole
+`%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json` (the folder keeps its pre-rename name so existing data survives the upgrade). Every setter replaces the whole
 record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 `KeepBackups = true`, `LaunchScriptName = "l4d2_laa.bat"`,
 `ReplaceOriginals = false`, `LaunchArguments = "-noms -steam"`.

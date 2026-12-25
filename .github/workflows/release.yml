@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.tag.outputs.name }}'
-          Compress-Archive -Path publish\* -DestinationPath "L4D2-LAA-Patcher-$version-win-x64.zip" -CompressionLevel Optimal
+          Compress-Archive -Path publish\* -DestinationPath "L4D2-DXVK-Manager-$version-win-x64.zip" -CompressionLevel Optimal
 
       # Idempotent: re-running the workflow for a tag that already has a release
       # updates that release in place instead of failing on the duplicate tag.
@@ -69,8 +69,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.tag.outputs.name }}'
-          $zip = "L4D2-LAA-Patcher-$version-win-x64.zip"
-          $title = "L4D2 LAA Patcher $version"
+          $zip = "L4D2-DXVK-Manager-$version-win-x64.zip"
+          $title = "L4D2 DXVK Manager $version"
 
           # gh writes "release not found" to stderr, which would throw under
           # ErrorActionPreference = Stop, so probe with it relaxed.

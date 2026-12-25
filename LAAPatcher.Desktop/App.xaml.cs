@@ -44,7 +44,7 @@ public partial class App : System.Windows.Application
         {
             BoundedFileLogger.Append(LogPath, $"Unhandled: {args.Exception}");
             args.Handled = true;
-            System.Windows.MessageBox.Show(args.Exception.Message, "LAA Patcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show(args.Exception.Message, "L4D2 DXVK Manager", MessageBoxButton.OK, MessageBoxImage.Warning);
         };
     }
 

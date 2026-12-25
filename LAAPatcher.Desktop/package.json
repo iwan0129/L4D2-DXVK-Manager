@@ -1,7 +1,7 @@
 {
   "name": "laa-patcher-desktop",
   "private": true,
-  "description": "TypeScript interop assets for the L4D2 LAA Patcher desktop app.",
+  "description": "TypeScript interop assets for the L4D2 DXVK Manager desktop app.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",

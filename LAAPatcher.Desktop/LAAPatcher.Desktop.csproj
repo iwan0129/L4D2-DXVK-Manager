@@ -13,7 +13,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-    <ApplicationIcon>Resources\LAAPatcher.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\DxvkManager.ico</ApplicationIcon>
     <ApplicationManifest>Resources\app.manifest</ApplicationManifest>
   </PropertyGroup>
 
@@ -59,8 +59,8 @@
              CopyToPublishDirectory="PreserveNewest" />
     <Content Update="package.json;package-lock.json;tsconfig.json"
              CopyToPublishDirectory="Never" />
-    <None Remove="Resources\LAAPatcher.ico" />
-    <Resource Include="Resources\LAAPatcher.ico" />
+    <None Remove="Resources\DxvkManager.ico" />
+    <Resource Include="Resources\DxvkManager.ico" />
   </ItemGroup>
 
 </Project>
