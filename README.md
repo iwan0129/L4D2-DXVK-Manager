@@ -58,6 +58,11 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 - **Direct launch** — can start the staged executable itself with configurable
   launch arguments (default `-noms -steam`). The Launch button stays disabled
   until a valid patch is installed, and re-checks on click.
+- **Steam launch options reader** — `Load Steam options` reads the per-game
+  launch options Steam has stored for AppID 550
+  (`%LOCALAPPDATA%\Steam\userdata\<id>\config\config.vdf`) and fills the launch
+  argument field with them, so a direct launch uses the same options as a Steam
+  launch.
 - **DXVK** — downloads the [DXVK 3.2.1](https://github.com/doitsujin/dxvk/releases)
   release archive, extracts only the 32-bit `x32/d3d9.dll` wrapper (the game is
   32-bit) into the patch folder — `.laapatched` when a patched tree exists,
@@ -124,6 +129,7 @@ LAAPatcher.slnx
 │   │   └── TarArchive.cs      # minimal tar reader for the DXVK release archive
 │   ├── Game/
 │   │   ├── SteamLocator.cs    # registry + libraryfolders.vdf discovery
+│   │   ├── SteamLaunchOptions.cs # reads AppID 550 launch options from config.vdf
 │   │   ├── L4D2Targets.cs     # AppID 550, target binary list
 │   │   ├── GameTreeMirror.cs  # NTFS hard-link staging mirror
 │   │   ├── PatchProgress.cs   # progress record reported during staging/patching
@@ -134,6 +140,7 @@ LAAPatcher.slnx
 │   ├── Services/
 │   │   ├── PatchService.cs    # staging, launch script, launch, restore
 │   │   └── SettingsService.cs # persisted PatcherSettings
+│   ├── Components/            # Home, PatchTab, LaunchOptionTab, ProgressOverlay
 │   ├── MainWindow.xaml(.cs)   # window chrome, bounds persistence
 │   ├── Scripts/app.ts         # TypeScript interop source (compiled to wwwroot)
 │   └── wwwroot/               # Blazor UI (index.html, app.css, app.js)
@@ -153,6 +160,9 @@ Key design decisions:
 - **Launch script for Steam verify.** Because "verify integrity" restores the
   depot's original binaries, the generated `l4d2_laa.bat` re-copies the patched
   images before every launch via the `%command%` launch option.
+- **DXVK beside the patch, not the game.** The wrapper is written into
+  `.laapatched` when a patched tree exists, so removing or rebuilding the patch
+  also removes DXVK and the game folder never gains a stray `d3d9.dll`.
 
 ## Configuration
 
@@ -175,8 +185,11 @@ npm test --prefix LAAPatcher.Desktop   # TypeScript interop tests (node --test)
 ```
 
 The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and
-idempotency, non-PE rejection, and the full apply → backup → restore cycle.
-The npm suite runs `tsc` and then tests the compiled `wwwroot/app.js`.
+idempotency, non-PE rejection, and the full apply → backup → restore cycle;
+DXVK install/remove/inspect, the `.laapatched` install-location rule, byte-level
+download progress and the stall timeout; the hard-link mirror's progress
+reporting; and the Steam launch-option reader. The npm suite runs `tsc` and
+then tests the compiled `wwwroot/app.js`.
 
 ## Codebase guide
 

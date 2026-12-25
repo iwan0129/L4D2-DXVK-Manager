@@ -53,6 +53,7 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 │   └── BoundedFileLogger.cs       # 10 MB-capped append-only log
 ├── Game/
 │   ├── SteamLocator.cs            # registry + libraryfolders.vdf discovery
+│   ├── SteamLaunchOptions.cs      # reads AppID 550 options from config.vdf
 │   ├── L4D2Targets.cs             # AppID 550, target binary list, inspect helper
 │   ├── GameTreeMirror.cs          # NTFS hard-link staging mirror, progress-aware
 │   ├── PatchProgress.cs           # progress record for staging and patching
@@ -66,6 +67,7 @@ LAAPatcher.Desktop/                # WPF + Blazor WebView host application (WinE
 ├── Services/
 │   ├── PatchService.cs            # staging, launch script, launch, restore
 │   └── SettingsService.cs         # persisted PatcherSettings JSON
+├── Components/                    # Home, PatchTab, LaunchOptionTab, ProgressOverlay
 ├── MainWindow.xaml(.cs)           # borderless chrome, bounds persistence
 ├── Scripts/app.ts                 # TypeScript interop source
 ├── package.json / tsconfig.json   # TypeScript build configuration
@@ -147,7 +149,16 @@ Immutable record describing one binary: existence, 32-bitness, current LAA state
   `left4dead2.exe` (the process image that decides the 2 GB limit) and
   `bin\engine.dll` (loaded into the same process).
 
-### 4.3 `GameTreeMirror.cs`
+### 4.3 `SteamLaunchOptions.cs`
+
+`Read(steamInstallPath, appId)` returns the launch options Steam stored for one
+game, or `null`. It scans `<install>\userdata\<id>\config\config.vdf` for every
+`<id>` folder and takes the last quoted token of each `LaunchOptions` line under
+the matching `"apps"<appId>` node, so options set for CS2 or another AppID are
+never picked up. `PatchService.ReadSteamLaunchOptions` feeds this to the
+Patch tab's *Load Steam options* button.
+
+### 4.4 `GameTreeMirror.cs`
 
 `Build(source, destination, skipRootEntries)` deletes and recreates `destination`
 as an NTFS **hard-link** mirror of `source`, skipping the staging folder itself
@@ -220,6 +231,10 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   copies every `.laapatched` image back over its target before running `%*`.
   `BuildLaunchOption` returns the Steam launch-option string
   `"<game>\l4d2_laa.bat" %command%`.
+- `SteamLaunchArguments()` — static helper returning
+  `SteamLaunchOptions.Read` over the resolved Steam install path and
+  `L4D2Targets.AppId`; the Patch tab's *Load Steam options* button fills the
+  launch-argument field from it.
 - `DxvkDirectory` — resolves where DXVK belongs: `.laapatched` when a patched
   tree exists, otherwise the game folder.
 - `InspectDxvk` / `InstallDxvk` / `RemoveDxvk` — thin wrappers over
@@ -272,7 +287,11 @@ runs the work on `Task.Run`, and marshals `PatchProgress` reports back with
 overlay (phase, percentage, current file) driven by those values, styled by the
 `.progress-overlay` / `.progress-track` / `.progress-fill` rules in `app.css`.
 `PatchAll` builds the staged tree first when `ReplaceOriginals` is off, so
-"Apply to all" and "Build patched tree" stay consistent.
+"Apply to all" and "Build patched tree" stay consistent. `Launch` checks
+`PatchService.StagingIsCurrent` first and, when the patch is missing or stale,
+clears `staged` and refreshes so the button disables itself instead of starting
+an unpatched process. `LoadSteamArguments` fills the launch-argument field from
+`PatchService.SteamLaunchArguments()`.
 
 ---
 
@@ -290,7 +309,10 @@ overlay (phase, percentage, current file) driven by those values, styled by the
 4. User writes the launch script (`WriteLaunchScript`) and pastes the generated
    launch option (`BuildLaunchOption`) into Steam's launch options, so every
    launch re-applies the patch and survives "verify integrity".
-5. Or the user launches directly with `LaunchPatched`.
+5. Or the user launches directly with `LaunchPatched` — the button is enabled
+   only while `StagingIsCurrent` holds, and re-checks on click.
+6. Optionally the user installs DXVK from the Patch tab; the wrapper lands in
+   whichever folder currently holds the patch.
 
 ---
 
@@ -334,3 +356,16 @@ tags.
 - Rejection of non-PE files.
 - The full `Apply` → backup → re-apply → `Restore` cycle on a real temp file.
 - Missing-file handling.
+
+`DxvkInstallerTests.cs` feeds a synthetic tar archive through the installer's
+`Func<Stream>` seam, so no test touches the network. It covers extraction of the
+`x32` wrapper plus the generated `dxvk.conf`, overwriting an existing wrapper,
+failure when the archive has no `x32` member or the folder is missing, removal,
+`Inspect`, the documented configuration text, the `dxvk-<version>/` folder
+prefix, per-chunk download progress, and the stall timeout.
+
+`DxvkDirectoryTests.cs` pins the install-location rule: `.laapatched` when a
+patched tree exists, the game folder otherwise. `GameTreeMirrorTests.cs` covers
+progress reporting and the staging folder being skipped.
+`SteamLaunchOptionsTests.cs` covers reading AppID 550's options, a missing app
+node, and ignoring other apps' options.
