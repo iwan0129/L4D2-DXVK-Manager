@@ -32,9 +32,15 @@ public sealed class DxvkInstaller
     /// <summary>Side-car file recording the version the wrapper came from, so installs never downgrade.</summary>
     public const string VersionFileName = "dxvk.version";
 
+    /// <summary>
+    /// Overall download budget. Generous enough for an ~18 MB archive on a slow
+    /// link; the per-chunk <see cref="ReadTimeout"/> still catches a genuine stall.
+    /// </summary>
+    internal static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(15);
+
     private static readonly HttpClient Http = new()
     {
-        Timeout = TimeSpan.FromMinutes(5),
+        Timeout = DownloadTimeout,
     };
 
     private readonly Func<Stream>? archive;
