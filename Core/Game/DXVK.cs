@@ -178,6 +178,35 @@ public sealed class DXVKInstaller
             : new DXVKReleaseInfo(version, FallbackUrl, $"pinned fallback release v{version}");
     }
 
+    /// <summary>
+    /// Compares the newest published release with the wrapper recorded in <paramref name="gameDirectory"/>.
+    /// An update is available when DXVK is missing, or when the newest release is newer than the
+    /// installed version (an unreadable marker counts as the oldest).
+    /// </summary>
+    public DXVKUpdateState CheckUpdate(string gameDirectory)
+    {
+        if (!Directory.Exists(gameDirectory))
+        {
+            return new DXVKUpdateState(false, string.Empty, null, false, $"Game folder not found: {gameDirectory}");
+        }
+
+        string installed = ReadInstalledVersion(gameDirectory);
+        DXVKReleaseInfo release = ResolveRelease();
+        Log($"dxvk update check: installed v{(installed.Length > 0 ? installed : "unknown")}, newest v{release.Version}");
+
+        if (!File.Exists(DllPath(gameDirectory)))
+        {
+            return new DXVKUpdateState(false, installed, release.Version, true,
+                $"DXVK is not installed; v{release.Version} is available.");
+        }
+
+        bool newer = DXVKVersion.IsNewer(release.Version, installed);
+        string message = newer
+            ? $"DXVK v{release.Version} is newer than the installed v{(installed.Length > 0 ? installed : "unknown")}."
+            : $"DXVK v{(installed.Length > 0 ? installed : release.Version)} is the newest available (v{release.Version}).";
+        return new DXVKUpdateState(true, installed, release.Version, newer, message);
+    }
+
     /// <summary>Where the installed version marker lives; absent for wrappers installed by hand.</summary>
     public static string VersionPath(string gameDirectory) => Path.Combine(gameDirectory, VersionFileName);
 
@@ -393,3 +422,18 @@ public sealed record DXVKState(
 
 /// <summary>Outcome of an install or remove operation.</summary>
 public sealed record DXVKResult(bool Success, string Message);
+
+/// <summary>
+/// Result of comparing the installed DXVK wrapper with the newest published release.
+/// </summary>
+/// <param name="Installed">True when <c>d3d9.dll</c> is in the folder.</param>
+/// <param name="InstalledVersion">The version recorded by the last install; empty when unknown.</param>
+/// <param name="LatestVersion">The newest release version, or <c>null</c> when the folder is unusable.</param>
+/// <param name="UpdateAvailable">True when installing would add or upgrade the wrapper.</param>
+/// <param name="Message">A sentence for the log and the DXVK card.</param>
+public sealed record DXVKUpdateState(
+    bool Installed,
+    string InstalledVersion,
+    string? LatestVersion,
+    bool UpdateAvailable,
+    string Message);

@@ -242,7 +242,7 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   launch-argument field from it.
 - `DXVKDirectory` — resolves where DXVK belongs: `.laapatched` when a patched
   tree exists, otherwise the game folder.
-- `InspectDXVK` / `InstallDXVK` / `RemoveDXVK` — thin wrappers over
+- `InspectDXVK` / `CheckDXVKUpdate` / `InstallDXVK` / `RemoveDXVK` — thin wrappers over
   `DXVKInstaller`, all routed through `DXVKDirectory`; the first and last are
   static. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
@@ -255,7 +255,11 @@ into the patch folder. `Inspect` reports whether `d3d9.dll`, `dxvk.conf` and the
 downloads the resolved release archive, gunzips it, pulls the single
 `x32/d3d9.dll` member out with `TarArchive` into a temp directory, copies it
 over `<dir>\d3d9.dll`, writes `ConfText` to `<dir>\dxvk.conf` and the release
-version to `<dir>\dxvk.version`. `Remove` deletes all three. The generated
+version to `<dir>\dxvk.version`. `Remove` deletes all three. `CheckUpdate`
+resolves the newest release, reads the recorded version and returns a
+`DXVKUpdateState` telling the UI whether installing would add or upgrade the
+wrapper; an unreadable marker counts as the oldest version, so no case can offer
+a downgrade. The generated
 configuration carries exactly four settings: `d3d9.maxFrameLatency = 1`,
 `d3d9.textureMemory = 1024`, `dxvk.enableNvLowLatency2 = True` and
 `d3d9.adapterGroups = True`. The constructor

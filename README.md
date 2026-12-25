@@ -80,7 +80,10 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   falls back to the pinned release and says so in the result message. An
   existing install is never downgraded: the version is recorded in a
   `dxvk.version` side-car and the install is skipped when it is not newer. The
-  Patch tab shows whether DXVK is already installed and offers Install/Remove;
+  Patch tab shows whether DXVK is already installed, offers Install/Remove and a
+  **Check for update** button that compares the recorded version with the newest
+  release; the install button is enabled for a first install and whenever a check
+  reports a newer release, and disabled while the installed wrapper is current.
   Remove deletes the wrapper, the configuration and the version marker. The
   install overlay reports real download progress in bytes and percent
   (`3.1 MB / 17.8 MB (17%)`), a stalled connection fails after 30 seconds with a

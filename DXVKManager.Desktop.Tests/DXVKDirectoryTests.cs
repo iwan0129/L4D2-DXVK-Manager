@@ -81,6 +81,114 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
+    public void CheckUpdateReportsAnUpdateWhenNothingIsInstalled()
+    {
+        string game = CreateGameDirectory();
+        try
+        {
+            DXVKUpdateState state = CreateInstaller("""{"tag_name":"v2.0.0","assets":[]}""").CheckUpdate(game);
+
+            Assert.IsFalse(state.Installed);
+            Assert.IsTrue(state.UpdateAvailable);
+            Assert.AreEqual("2.0.0", state.LatestVersion);
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CheckUpdateReportsAnUpdateWhenTheReleaseIsNewer()
+    {
+        string game = CreateGameDirectory();
+        try
+        {
+            CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload")).Install(game);
+            DXVKUpdateState state = CreateInstaller("""{"tag_name":"v1.10.3","assets":[]}""").CheckUpdate(game);
+
+            Assert.IsTrue(state.Installed);
+            Assert.AreEqual("1.10.2", state.InstalledVersion);
+            Assert.IsTrue(state.UpdateAvailable);
+            StringAssert.Contains(state.Message, "newer than");
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CheckUpdateReportsNoUpdateWhenTheInstalledVersionIsCurrent()
+    {
+        string game = CreateGameDirectory();
+        DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload"));
+        try
+        {
+            installer.Install(game);
+            DXVKUpdateState state = installer.CheckUpdate(game);
+
+            Assert.IsFalse(state.UpdateAvailable);
+            StringAssert.Contains(state.Message, "newest available");
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CheckUpdateNeverOffersADowngrade()
+    {
+        string game = CreateGameDirectory();
+        DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.9.0","assets":[]}""", ("x32/d3d9.dll", "payload"));
+        try
+        {
+            installer.Install(game);
+            File.WriteAllText(DXVKInstaller.VersionPath(game), "2.4.0");
+            DXVKUpdateState state = installer.CheckUpdate(game);
+
+            Assert.IsTrue(state.Installed);
+            Assert.IsFalse(state.UpdateAvailable);
+            Assert.AreEqual("2.4.0", state.InstalledVersion);
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CheckUpdateTreatsAnUnreadableMarkerAsTheOldestVersion()
+    {
+        string game = CreateGameDirectory();
+        DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload"));
+        try
+        {
+            installer.Install(game);
+            File.WriteAllText(DXVKInstaller.VersionPath(game), "hand-rolled");
+            DXVKUpdateState state = installer.CheckUpdate(game);
+
+            Assert.IsTrue(state.UpdateAvailable);
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CheckUpdateReportsNoUpdateWhenTheFolderIsMissing()
+    {
+        string missing = Path.Combine(Path.GetTempPath(), "laa-dxvk-missing-" + Guid.NewGuid().ToString("N"));
+
+        DXVKUpdateState state = CreateInstaller().CheckUpdate(missing);
+
+        Assert.IsFalse(state.UpdateAvailable);
+        Assert.IsNull(state.LatestVersion);
+    }
+
+    [TestMethod]
     public void RemoveDeletesTheWrapperAndTheConfiguration()
     {
         string game = CreateGameDirectory();

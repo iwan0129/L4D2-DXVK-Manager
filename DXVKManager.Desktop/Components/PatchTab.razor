@@ -87,9 +87,15 @@ else
                 ? $"DXVK's d3d9.dll is installed in {DXVKFolder}."
                 : $"Installs the 32-bit DXVK d3d9.dll and a dxvk.conf into {DXVKFolder}.")
         </p>
+        <p class="muted">@dxvkStatus</p>
         <div class="row">
             <span class="badge @(dxvkInstalled ? "ok" : "warn")">@(dxvkInstalled ? "installed" : "not installed")</span>
-            <button class="btn primary" disabled="@busy" @onclick="InstallDXVK">Install DXVK</button>
+            <button class="btn primary" disabled="@(busy || !canInstallDXVK)" @onclick="InstallDXVK">
+                @(dxvkUpdate?.UpdateAvailable == true ? "Update DXVK" : "Install DXVK")
+            </button>
+            <button class="btn" disabled="@(busy || !dxvkInstalled)" @onclick="CheckDXVKUpdate">
+                Check for update
+            </button>
             <button class="btn" disabled="@(busy || !dxvkInstalled)" @onclick="RemoveDXVK">Remove DXVK</button>
         </div>
     </div>
@@ -168,6 +174,20 @@ else
     }
     private string launchArguments = string.Empty;
     private bool dxvkInstalled;
+    private DXVKUpdateState? dxvkUpdate;
+
+    /// <summary>
+    /// An installed wrapper can only be replaced when a check found a newer release; a missing one
+    /// is always installable.
+    /// </summary>
+    private bool canInstallDXVK => !dxvkInstalled || dxvkUpdate?.UpdateAvailable == true;
+
+    private string dxvkStatus =>
+        !dxvkInstalled
+            ? "No DXVK wrapper is present yet; installing one fetches the newest release."
+            : dxvkUpdate is null
+                ? "Run \"Check for update\" to see whether a newer DXVK release is available."
+                : dxvkUpdate.Message;
 
     /// <summary>
     /// Whether "Launch patched" may run. With the originals replaced the staged tree is not a
@@ -194,6 +214,10 @@ else
         replaceOriginals = Patches.ReplaceOriginals;
         launchArguments = Patches.LaunchArguments;
         dxvkInstalled = gameDirectory is not null && PatchService.InspectDXVK(gameDirectory).Installed;
+        if (!dxvkInstalled)
+        {
+            dxvkUpdate = null;
+        }
     }
 
     private async Task RefreshAsync()
@@ -338,7 +362,23 @@ else
         });
     }
 
-    private Task InstallDXVK()
+    private async Task InstallDXVK()
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        string? dir = gameDirectory;
+        await RunAsync("Installing DXVK", async progress =>
+        {
+            DXVKResult result = await Task.Run(() => Patches.InstallDXVK(dir, progress));
+            AppendMessage(result.Message);
+        });
+        await CheckDXVKUpdate();
+    }
+
+    private Task CheckDXVKUpdate()
     {
         if (gameDirectory is null)
         {
@@ -346,15 +386,12 @@ else
         }
 
         string? dir = gameDirectory;
-        if (dir is null)
+        return RunAsync("Checking for a DXVK update", async _ =>
         {
-            return Task.CompletedTask;
-        }
-        return RunAsync("Installing DXVK", async progress =>
-        {
-            DXVKResult result = await Task.Run(() => Patches.InstallDXVK(dir, progress));
-            AppendMessage(result.Message);
-        });
+            DXVKUpdateState state = await Task.Run(() => Patches.CheckDXVKUpdate(dir));
+            dxvkUpdate = state;
+            AppendMessage(state.Message);
+        }, refresh: false);
     }
 
     private Task RemoveDXVK()

@@ -313,6 +313,12 @@ public sealed class PatchService
     /// <summary>Reports whether the DXVK wrapper is present in the patch folder.</summary>
     public static DXVKState InspectDXVK(string gameDirectory) => DXVKInstaller.Inspect(DXVKDirectory(gameDirectory));
 
+    /// <summary>
+    /// Compares the installed wrapper with the newest published DXVK release, so the UI can enable
+    /// the install button only when a first install or an upgrade is possible.
+    /// </summary>
+    public DXVKUpdateState CheckDXVKUpdate(string gameDirectory) => dxvk.CheckUpdate(DXVKDirectory(gameDirectory));
+
     public DXVKResult InstallDXVK(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DXVKDirectory(gameDirectory), progress);
 
     public static DXVKResult RemoveDXVK(string gameDirectory) => DXVKInstaller.Remove(DXVKDirectory(gameDirectory), LogDXVK);
