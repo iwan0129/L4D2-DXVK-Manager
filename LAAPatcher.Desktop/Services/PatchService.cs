@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using LAAPatcher.Core.Diagnostics;
 using LAAPatcher.Core.Game;
 using LAAPatcher.Core.Pe;
 
@@ -20,7 +21,7 @@ public sealed class PatchService
     private readonly DxvkInstaller dxvk;
 
     public PatchService(SettingsService settings)
-        : this(settings, new DxvkInstaller())
+        : this(settings, new DxvkInstaller(releases: new DxvkReleaseResolver(log: LogDxvk), log: LogDxvk))
     {
     }
 
@@ -29,6 +30,11 @@ public sealed class PatchService
         this.settings = settings;
         this.dxvk = dxvk;
     }
+
+    /// <summary>The bounded startup log every DXVK step is recorded to.</summary>
+    private static string DxvkLogPath => Path.Combine(SettingsService.DataDirectory, "startup.log");
+
+    private static void LogDxvk(string message) => BoundedFileLogger.Append(DxvkLogPath, message);
 
     public string? ResolveGameDirectory()
     {
@@ -294,7 +300,7 @@ public sealed class PatchService
 
     public DxvkResult InstallDxvk(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DxvkDirectory(gameDirectory), progress);
 
-    public static DxvkResult RemoveDxvk(string gameDirectory) => DxvkInstaller.Remove(DxvkDirectory(gameDirectory));
+    public static DxvkResult RemoveDxvk(string gameDirectory) => DxvkInstaller.Remove(DxvkDirectory(gameDirectory), LogDxvk);
 }
 
 /// <summary>Outcome of building the hard-linked, patched staging tree.</summary>

@@ -11,7 +11,7 @@
   Patches the game's 32-bit binaries with the LAA flag so the engine can address
   more than 2 GB of memory — which is what keeps the game stable when many
   high-resolution mods are loaded. It can also install
-  <a href="https://github.com/doitsujin/dxvk/releases">DXVK 3.2.1</a> beside the
+  <a href="https://github.com/doitsujin/dxvk/releases">DXVK</a> beside the
   patch, so the 32-bit Direct3D 9 game runs on Vulkan for better stability and
   lower memory use with heavy mod loads.
 </p>
@@ -66,17 +66,23 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   (`%LOCALAPPDATA%\Steam\userdata\<id>\config\config.vdf`) and fills the launch
   argument field with them, so a direct launch uses the same options as a
   Steam launch.
-- **DXVK** — downloads the [DXVK 3.2.1](https://github.com/doitsujin/dxvk/releases)
-  release archive, extracts only the 32-bit `x32/d3d9.dll` wrapper (the game is
-  32-bit) into the patch folder — `.laapatched` when a patched tree exists,
-  otherwise the game folder next to `left4dead2.exe` — and writes a `dxvk.conf`
-  beside it with `d3d9.maxFrameLatency = 1`, `d3d9.textureMemory = 1024`,
+- **DXVK** — resolves the [newest published DXVK release](https://github.com/doitsujin/dxvk/releases)
+  from the GitHub API, downloads its archive, extracts only the 32-bit
+  `x32/d3d9.dll` wrapper (the game is 32-bit) into the patch folder —
+  `.laapatched` when a patched tree exists, otherwise the game folder next to
+  `left4dead2.exe` — and writes a `dxvk.conf` beside it with
+  `d3d9.maxFrameLatency = 1`, `d3d9.textureMemory = 1024`,
   `d3d9.forceSwapchainMSAA = 2`, `dxvk.enableNvLowLatency2 = True` and
-  `d3d9.adapterGroups = True`. The Patch tab shows whether DXVK is already
-  installed and offers Install/Remove; Remove deletes both files. The install
-  overlay reports real download progress in bytes and percent
-  (`3.1 MB / 17.8 MB (17%)`), and a stalled connection fails after 30 seconds
-  with a clear message instead of hanging.
+  `d3d9.adapterGroups = True`. When the API cannot be reached the installer
+  falls back to the pinned release and says so in the result message. An
+  existing install is never downgraded: the version is recorded in a
+  `dxvk.version` side-car and the install is skipped when it is not newer. The
+  Patch tab shows whether DXVK is already installed and offers Install/Remove;
+  Remove deletes the wrapper, the configuration and the version marker. The
+  install overlay reports real download progress in bytes and percent
+  (`3.1 MB / 17.8 MB (17%)`), a stalled connection fails after 30 seconds with a
+  clear message instead of hanging, and every step is appended to the bounded
+  startup log.
 - **Responsive UI** — every long operation (building the patched tree, patching
   binaries, launching, DXVK install/remove, refresh) runs off the UI thread and
   shows a progress overlay with the current phase, percentage and file.
@@ -136,7 +142,9 @@ LAAPatcher.slnx
 │   │   ├── L4D2Targets.cs     # AppID 550, target binary list
 │   │   ├── GameTreeMirror.cs  # NTFS hard-link staging mirror
 │   │   ├── PatchProgress.cs   # progress record reported during staging/patching
-│   │   └── Dxvk.cs            # DXVK download/extract/remove for the patch folder
+│   │   ├── Dxvk.cs            # DXVK download/extract/remove for the patch folder
+│   │   ├── DxvkRelease.cs     # resolves the newest DXVK release from the GitHub API
+│   │   └── DxvkVersion.cs     # dotted-version compare used by the downgrade guard
 │   └── Diagnostics/
 │       └── BoundedFileLogger.cs
 ├── LAAPatcher.Desktop/        # WPF shell + Blazor WebView UI
@@ -166,6 +174,10 @@ Key design decisions:
 - **DXVK beside the patch, not the game.** The wrapper is written into
   `.laapatched` when a patched tree exists, so removing or rebuilding the patch
   also removes DXVK and the game folder never gains a stray `d3d9.dll`.
+- **Newest DXVK release, pinned fallback.** The installer asks GitHub for the
+  newest release and only falls back to the pinned version when that request
+  fails, so the wrapper tracks upstream without a code change; the `dxvk.version`
+  side-car keeps a manual install from being downgraded.
 
 ## Configuration
 
@@ -190,8 +202,9 @@ npm test --prefix LAAPatcher.Desktop   # TypeScript interop tests (node --test)
 The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and
 idempotency, non-PE rejection, and the full apply → backup → restore cycle;
 DXVK install/remove/inspect, the `.laapatched` install-location rule,
-byte-level download progress and the stall timeout; the hard-link mirror's
-progress reporting; and the Steam launch-option reader. The npm suite runs
+byte-level download progress and the stall timeout, newest-release resolution
+with its pinned fallback and downgrade guard, and the per-step DXVK log; the
+hard-link mirror's progress reporting; and the Steam launch-option reader. The npm suite runs
 `tsc` and then tests the compiled `wwwroot/app.js`.
 
 ## Codebase guide

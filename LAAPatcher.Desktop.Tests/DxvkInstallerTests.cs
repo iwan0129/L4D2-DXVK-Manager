@@ -1,5 +1,6 @@
 using System.IO;
 using System.Collections.Generic;
+using System.Net.Http;
 using System.IO.Compression;
 using LAAPatcher.Core.Archive;
 using System.Text;
@@ -215,6 +216,139 @@ public class DxvkInstallerTests
         StringAssert.Contains(failure.Message, "stalled");
     }
 
+    [TestMethod]
+    public void Install_UsesTheNewestRelease_WhenTheApiIsReachable()
+    {
+        string game = CreateGameDirectory();
+        DxvkInstaller installer = CreateInstaller(
+            """{"tag_name":"v9.9.0","assets":[]}""",
+            ("dxvk-9.9.0/x32/d3d9.dll", "newest"));
+        try
+        {
+            DxvkResult result = installer.Install(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("newest", File.ReadAllText(DxvkInstaller.DllPath(game)));
+            Assert.AreEqual("9.9.0", File.ReadAllText(DxvkInstaller.VersionPath(game)).Trim());
+            StringAssert.Contains(result.Message, "9.9.0");
+            StringAssert.Contains(result.Message, "latest release");
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Install_FallsBackToThePinnedVersion_WhenTheApiFails()
+    {
+        string game = CreateGameDirectory();
+        DxvkInstaller installer = new(
+            () => BuildArchive(("x32/d3d9.dll", "pinned")),
+            version: "3.2.1",
+            releases: new DxvkReleaseResolver(() => throw new HttpRequestException("offline")));
+        try
+        {
+            DxvkResult result = installer.Install(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("pinned", File.ReadAllText(DxvkInstaller.DllPath(game)));
+            Assert.AreEqual("3.2.1", File.ReadAllText(DxvkInstaller.VersionPath(game)).Trim());
+            StringAssert.Contains(result.Message, "pinned fallback release v3.2.1");
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Install_NeverDowngradesAnExistingInstall()
+    {
+        string game = CreateGameDirectory();
+        File.WriteAllText(DxvkInstaller.VersionPath(game), "2.4\n");
+        DxvkInstaller installer = CreateInstaller(
+            """{"tag_name":"v1.10.2","assets":[]}""",
+            ("dxvk-1.10.2/x32/d3d9.dll", "older-than-installed"));
+        try
+        {
+            DxvkResult result = installer.Install(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            StringAssert.Contains(result.Message, "not newer");
+            Assert.IsFalse(File.Exists(DxvkInstaller.DllPath(game)), "the wrapper must be left untouched");
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Install_UpgradesAnOlderInstall()
+    {
+        string game = CreateGameDirectory();
+        File.WriteAllText(DxvkInstaller.VersionPath(game), "1.10.2\n");
+        File.WriteAllText(DxvkInstaller.DllPath(game), "older-than-installed");
+        DxvkInstaller installer = CreateInstaller(
+            """{"tag_name":"v1.10.3","assets":[]}""",
+            ("dxvk-1.10.3/x32/d3d9.dll", "newer"));
+        try
+        {
+            DxvkResult result = installer.Install(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("newer", File.ReadAllText(DxvkInstaller.DllPath(game)));
+            Assert.AreEqual("1.10.3", File.ReadAllText(DxvkInstaller.VersionPath(game)).Trim());
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Remove_AlsoDeletesTheVersionMarker()
+    {
+        string game = CreateGameDirectory();
+        DxvkInstaller installer = CreateInstaller(("x32/d3d9.dll", "payload"));
+        try
+        {
+            installer.Install(game);
+            DxvkResult result = DxvkInstaller.Remove(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.IsFalse(File.Exists(DxvkInstaller.VersionPath(game)));
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Install_LogsEveryStep_WhenALogSinkIsSupplied()
+    {
+        string game = CreateGameDirectory();
+        var lines = new List<string>();
+        DxvkInstaller installer = new(
+            () => BuildArchive(("x32/d3d9.dll", "payload")),
+            releases: new DxvkReleaseResolver(() => """{"tag_name":"v2.0.0","assets":[]}""", log: lines.Add),
+            log: lines.Add);
+        try
+        {
+            installer.Install(game);
+
+            StringAssert.Contains(string.Join("\n", lines), "dxvk release lookup: newest is v2.0.0");
+            StringAssert.Contains(string.Join("\n", lines), "dxvk install start");
+            StringAssert.Contains(string.Join("\n", lines), "dxvk installed v2.0.0");
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
     /// <summary>A readable stream that never delivers data, standing in for a stalled connection.</summary>
     private sealed class StallStream : Stream
     {
@@ -260,6 +394,9 @@ public class DxvkInstallerTests
 
     private static DxvkInstaller CreateInstaller(params (string Name, string Content)[] members) =>
         new(() => BuildArchive(members));
+
+    private static DxvkInstaller CreateInstaller(string releaseJson, params (string Name, string Content)[] members) =>
+        new(() => BuildArchive(members), releases: new DxvkReleaseResolver(() => releaseJson));
 
     private static string CreateGameDirectory()
     {
