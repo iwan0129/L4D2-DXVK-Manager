@@ -445,9 +445,9 @@ public class DXVKInstallerTests
         {
             installer.Install(game);
 
-            StringAssert.Contains(string.Join("\n", lines), "dxvk release lookup: newest is v2.0.0");
+            StringAssert.Contains(string.Join("\n", lines), "dxvk release lookup: newest upstream is v2.0.0");
             StringAssert.Contains(string.Join("\n", lines), "dxvk install start");
-            StringAssert.Contains(string.Join("\n", lines), "dxvk installed v2.0.0");
+            StringAssert.Contains(string.Join("\n", lines), "dxvk installed upstream v2.0.0");
         }
         finally
         {

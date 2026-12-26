@@ -29,10 +29,15 @@
         when no patched tree exists. The configuration sets
         <code>d3d9.maxFrameLatency = 1</code>, <code>dxvk.enableNvLowLatency2 = True</code>
         and <code>d3d9.adapterGroups = True</code>.
-        The newest published DXVK release is resolved from the GitHub
-        releases API, with a pinned fallback when the lookup fails, and an installed version marker
-        prevents downgrades. <em>Check for update</em> compares the recorded version with the newest
-        release and only then enables the install button for an existing wrapper.
+        The <em>DXVK build</em> selector chooses between upstream
+        <a href="https://github.com/doitsujin/dxvk/releases">doitsujin/dxvk</a> and the gplasync fork
+        published as <a href="https://github.com/Digger1955/dxvk-all/releases">Digger1955/dxvk-all</a>;
+        the choice is persisted and the fork enables <code>dxvk.enableAsync</code> itself. The newest
+        published release of the selected build is resolved from the GitHub releases API, with a pinned
+        fallback when the lookup fails, and the installed version marker prevents downgrades within a
+        build. <em>Check for update</em> compares the recorded version with the newest release and only
+        then enables the install button for an existing wrapper; picking a different build always
+        offers a switch, since the two are separate builds and are not comparable by version.
     </p>
     <p class="muted">
         <strong>Steam launch options.</strong> Reads the options Steam stores for AppID 550 so the

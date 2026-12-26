@@ -49,7 +49,8 @@ Solution file: `DXVKManager.slnx`.
 ```
 Core/                              # Shared, UI-free patching logic (no .csproj)
 ├── Archive/
-│   └── TarArchive.cs              # streaming tar reader for the DXVK archive
+│   ├── TarArchive.cs              # streaming tar reader for the upstream DXVK archive
+│   └── ZipArchive.cs              # zip reader for the gplasync DXVK archive
 ├── Diagnostics/
 │   └── BoundedFileLogger.cs       # 10 MB-capped append-only log
 ├── Game/
@@ -60,6 +61,7 @@ Core/                              # Shared, UI-free patching logic (no .csproj)
 │   ├── PatchProgress.cs           # progress record for staging and patching
 │   ├── DXVK.cs                    # DXVK wrapper install / inspect / remove
 │   ├── DXVKRelease.cs             # newest-release resolution from the GitHub API
+│   ├── DXVKVariant.cs             # upstream vs gplasync: tags, asset pick, URLs
 │   └── DXVKVersion.cs             # dotted-version comparison for the downgrade guard
 └── Pe/
     ├── PeImage.cs                 # PE parse + DllCharacteristics editing
@@ -209,7 +211,8 @@ SensorOverlay chrome:
 `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json` (the folder keeps its pre-rename name so existing data survives the upgrade). Every setter replaces the whole
 record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 `KeepBackups = true`, `LaunchScriptName = "l4d2_laa.bat"`,
-`ReplaceOriginals = false`, `LaunchArguments = "-noms -steam"`.
+`ReplaceOriginals = false`, `LaunchArguments = "-noms -steam"`,
+`DxvkVariant = "upstream"`.
 
 **`PatchService`** — the orchestrator between Core and the UI:
 
@@ -256,38 +259,45 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   file is the one that runs.
 - `InspectDXVK` / `CheckDXVKUpdate` / `InstallDXVK` / `RemoveDXVK` — thin wrappers over
   `DXVKInstaller`, all routed through the mode-aware `DXVKDirectory` using the
-  current `ReplaceOriginals` setting. `PatchService` also supplies the `Action<string>` log sink that routes
+  current `ReplaceOriginals` setting. `DxvkVariant` / `SetDxvkVariant` carry the
+  build the DXVK card installs; the selection is persisted, so reopening the app
+  never silently moves a folder from one build to the other. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
 - `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
   `IProgress<PatchProgress>` so the UI can report phase, count and current file.
 
 **`DXVKInstaller`** (`Core/Game/DXVK.cs`) — installs DXVK's Direct3D 9 wrapper
 into the patch folder. `Inspect` reports whether `d3d9.dll`, `dxvk.conf` and the
-`dxvk.version` marker are present, plus the recorded version; `Install`
-downloads the resolved release archive, gunzips it, pulls the single
-`x32/d3d9.dll` member out with `TarArchive` into a temp directory, copies it
-over `<dir>\d3d9.dll`, writes `ConfText` to `<dir>\dxvk.conf` and the release
-version to `<dir>\dxvk.version`. `Remove` deletes all three. `CheckUpdate`
-resolves the newest release, reads the recorded version and returns a
-`DXVKUpdateState` telling the UI whether installing would add or upgrade the
-wrapper; an unreadable marker counts as the oldest version, so no case can offer
-a downgrade. The generated
+`dxvk.version` marker are present, plus the recorded version and variant;
+`Install` downloads the resolved release archive, unpacks it according to the
+variant's `ArchiveKind` — `TarArchive` behind a `GZipStream` for upstream,
+`ZipArchive` for gplasync — pulls the single `x32/d3d9.dll` member out into a
+temp directory, copies it over `<dir>\d3d9.dll`, writes `ConfText` to
+`<dir>\dxvk.conf` and the release version to `<dir>\dxvk.version`. `Remove`
+deletes all three. `CheckUpdate` resolves the newest release, reads the recorded
+version and returns a `DXVKUpdateState` telling the UI whether installing would
+add, switch or upgrade the wrapper; an unreadable marker counts as the oldest
+version, so no case can offer a downgrade. The `dxvk.version` marker holds the
+version on line one and, for every variant but upstream, the variant id on line
+two, so markers written before variants existed stay byte-identical and still
+read as upstream. The generated
 configuration carries exactly three settings: `d3d9.maxFrameLatency = 1`,
 `dxvk.enableNvLowLatency2 = True` and `d3d9.adapterGroups = True`. The constructor
 takes an optional `Func<Stream>` archive factory and an optional
 `DXVKReleaseResolver`, which are the seams the unit tests use to feed a
 synthetic archive and a canned API response instead of the network.
 
-**`DXVKReleaseResolver`** (`Core/Game/DXVKRelease.cs`) — asks
-`https://api.github.com/repos/doitsujin/dxvk/releases/latest` (no token, with a
-`User-Agent` and a 30-second timeout) for `tag_name`, strips the leading `v` and
-builds the `dxvk-<version>.tar.gz` asset URL. `TryLatest` returns `null` on any
-network, timeout or JSON failure, and `DXVKInstaller.ResolveRelease` then uses
-the pinned `DXVKInstaller.Version` and reports it as
-`pinned fallback release v<version>` so the install message names the source.
-`DXVKVersion.IsNewer` compares dotted numeric versions; when the marker holds a
-version that is not older than the resolved one, `Install` succeeds without
-touching the files. Both the resolver and the installer accept an
+**`DXVKReleaseResolver`** (`Core/Game/DXVKRelease.cs`) — asks the variant's
+`LatestReleaseUrl` (`https://api.github.com/repos/doitsujin/dxvk/releases/latest`
+by default) for `tag_name` without a token, with a `User-Agent` and a 30-second
+timeout, and hands the payload to `DXVKVariant.ParseRelease`. `TryLatest`
+returns `null` on any network, timeout or JSON failure, and
+`DXVKInstaller.ResolveRelease` then uses the variant's pinned version and
+reports it as `pinned fallback release v<version>` so the install message names
+the source. `DXVKVersion.IsNewer` compares dotted numeric versions; when the
+marker holds a version that is not older than the resolved one, `Install`
+succeeds without touching the files — but only when the recorded variant is the
+selected one, so switching builds is never blocked by the guard. Both the resolver and the installer accept an
 `Action<string>` log sink, so every step — lookup, resolution, download size and
 completion, extraction, the written paths, removals and failures — lands in the
 bounded startup log.
@@ -302,12 +312,27 @@ overlay. The overall `HttpClient` budget is `DownloadTimeout`, 15 minutes, which
 covers an ~18 MB archive even below ~25 KB/s. The temporary file lives inside
 the installer's temp directory and is removed with it.
 
+**`DXVKVariant`** (`Core/Game/DXVKVariant.cs`) — the upstream and gplasync
+builds as data: repository, pinned fallback version, archive packaging, release
+tag shape and asset naming. Upstream publishes `v<version>` tags with a single
+`dxvk-<version>.tar.gz`; the gplasync fork publishes `DXVK-ALL-<version>-1` tags
+with several zips, so `TryAssetUrl` scores them — MSVC over GCC, SSE4.2 over
+SSE2, `INTEL64` over the rest, and `AMD64`-only assets rejected because they
+hold no 32-bit wrapper. `FromId` maps a persisted setting back to a variant and
+falls back to upstream for anything unknown.
+
 **`TarArchive`** (`Core/Archive/TarArchive.cs`) — a minimal streaming tar reader
-used only by the DXVK installer. It handles ustar and GNU headers, `L` long-name
+used only by the upstream DXVK install path. It handles ustar and GNU headers, `L` long-name
 members, the ustar prefix field, base-256 sizes and octal size fields, and writes
 only the requested member; every other member is skipped over. A member matches
 when its path equals the requested path or ends with it, so the
 `dxvk-<version>/` folder prefix in the published archive is tolerated.
+
+**`ZipArchive`** (`Core/Archive/ZipArchive.cs`) — the gplasync counterpart. It
+opens the download with the BCL `System.IO.Compression.ZipArchive` in read mode
+and extracts the requested entry, matching by path or path suffix so a wrapper
+directory prefix is tolerated as well. Zero-length entries are skipped so a
+directory record can never win the match.
 
 ### 5.4 The Blazor UI (`wwwroot`)
 
@@ -422,6 +447,15 @@ mocked `releases/latest` response, the pinned fallback when that request fails,
 the downgrade guard and its upgrade counterpart, removal of the version marker,
 and the per-step log. `DXVKReleaseTests.cs` covers tag parsing, the archive URL,
 a malformed payload, and `DXVKVersion` comparisons.
+
+`DXVKVariantTests.cs` covers the variant layer: the two variants' ids, tags,
+asset names and download URLs, `FromId` falling back to upstream for an unknown
+or empty id, gplasync tag parsing including the trailing build number, asset
+selection preferring the MSVC SSE4.2 `INTEL64` zip and rejecting `AMD64`-only
+and non-Windows assets, zip extraction of `x32/d3d9.dll` through a leading
+folder, the two-line gplasync marker against upstream's single line, an install
+from a synthetic gplasync release, and the downgrade guard treating a variant
+switch as neither an upgrade nor a downgrade.
 
 `DXVKDirectoryTests.cs` pins the install-location rule: `.laapatched` when a
 patched tree exists, the game folder otherwise. `GameTreeMirrorTests.cs` covers

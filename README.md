@@ -78,7 +78,7 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   (`%LOCALAPPDATA%\Steam\userdata\<id>\config\config.vdf`) and fills the launch
   argument field with them, so a direct launch uses the same options as a
   Steam launch.
-- **DXVK** — resolves the [newest published DXVK release](https://github.com/doitsujin/dxvk/releases)
+- **DXVK** — resolves the newest published DXVK release of the selected build
   from the GitHub API, downloads its archive, extracts only the 32-bit
   `x32/d3d9.dll` wrapper (the game is 32-bit) into the patch folder —
   `.laapatched` when a patched tree exists, otherwise the game folder next to
@@ -89,6 +89,13 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   falls back to the pinned release and says so in the result message. An
   existing install is never downgraded: the version is recorded in a
   `dxvk.version` side-car and the install is skipped when it is not newer. The
+  **DXVK build** selector picks between upstream
+  [doitsujin/dxvk](https://github.com/doitsujin/dxvk/releases) and the gplasync
+  fork [Digger1955/dxvk-all](https://github.com/Digger1955/dxvk-all/releases);
+  the choice is persisted, the fork ships a zip archive instead of a tarball and
+  enables `dxvk.enableAsync` itself. The recorded build is part of the version
+  marker, so a different build always offers a **Switch** rather than an update,
+  and the downgrade guard only compares versions within the same build. The
   Patch tab shows whether DXVK is already installed, offers Install/Remove and a
   **Check for update** button that compares the recorded version with the newest
   release; the install button is enabled for a first install and whenever a check
@@ -157,7 +164,8 @@ DXVKManager.slnx
 │   │   ├── DXVKManager.cs      # Inspect / Apply / Restore with .laabak backups
 │   │   └── PeTargetStatus.cs  # per-binary state record
 │   ├── Archive/
-│   │   └── TarArchive.cs      # minimal tar reader for the DXVK release archive
+│   │   ├── TarArchive.cs      # minimal tar reader for the upstream DXVK archive
+│   │   └── ZipArchive.cs      # zip reader for the gplasync DXVK archive
 │   ├── Game/
 │   │   ├── SteamLocator.cs    # registry + libraryfolders.vdf discovery
 │   │   ├── SteamLaunchOptions.cs # reads AppID 550 launch options from config.vdf
@@ -166,6 +174,7 @@ DXVKManager.slnx
 │   │   ├── PatchProgress.cs   # progress record reported during staging/patching
 │   │   ├── DXVK.cs            # DXVK download/extract/remove for the patch folder
 │   │   ├── DXVKRelease.cs     # resolves the newest DXVK release from the GitHub API
+│   │   ├── DXVKVariant.cs     # upstream vs gplasync: repo, packaging, tags, assets
 │   │   └── DXVKVersion.cs     # dotted-version compare used by the downgrade guard
 │   └── Diagnostics/
 │       └── BoundedFileLogger.cs
@@ -200,6 +209,10 @@ Key design decisions:
   newest release and only falls back to the pinned version when that request
   fails, so the wrapper tracks upstream without a code change; the `dxvk.version`
   side-car keeps a manual install from being downgraded.
+- **Two DXVK builds, one installer.** Upstream DXVK and the gplasync fork differ
+  only in repository, archive packaging and release naming, all captured by
+  `DXVKVariant`; the recorded build stops the app from silently switching a user
+  back, and the downgrade guard never compares versions across builds.
 
 ## Configuration
 
@@ -212,6 +225,7 @@ Settings are stored in `%LOCALAPPDATA%\L4D2 LAA Patcher\settings.json`:
 | `LaunchScriptName` | `l4d2_laa.bat` | Generated launch script name |
 | `ReplaceOriginals` | `false` | Patch in place instead of staging |
 | `LaunchArguments` | `-noms -steam` | Arguments for direct launches |
+| `DxvkVariant` | `upstream` | DXVK build the installer selects (`upstream` or `gplasync`) |
 | `Bounds` | — | Last window geometry (DIPs) |
 
 ## Testing
@@ -225,7 +239,9 @@ The .NET suite covers PE parsing (PE32 and PE32+ offsets), flag setting and
 idempotency, non-PE rejection, and the full apply → backup → restore cycle;
 DXVK install/remove/inspect, the `.laapatched` install-location rule,
 byte-level download progress and the stall timeout, newest-release resolution
-with its pinned fallback and downgrade guard, and the per-step DXVK log; the
+with its pinned fallback and downgrade guard, the per-step DXVK log, and the
+gplasync variant's tag parsing, asset selection, zip extraction and version
+marker; the
 hard-link mirror's progress reporting; and the Steam launch-option reader. The npm suite runs
 `tsc` and then tests the compiled `wwwroot/app.js`.
 

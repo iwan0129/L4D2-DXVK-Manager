@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using DXVKManager.Core.Game;
 
 namespace DXVKManager.Desktop.Services;
 
@@ -18,6 +19,12 @@ public sealed record PatcherSettings
     public bool ReplaceOriginals { get; init; }
 
     public string LaunchArguments { get; init; } = "-noms -steam";
+
+    /// <summary>
+    /// The DXVK variant the installer selects, as a <see cref="DXVKVariant.Id"/>. Absent or unknown
+    /// values mean upstream, which is what the installer did before variants existed.
+    /// </summary>
+    public string DxvkVariant { get; init; } = DXVKVariant.Upstream.Id;
 
     /// <summary>
     /// Last window geometry in DIPs, or null when never saved. The window falls back to its
@@ -96,6 +103,9 @@ public sealed class SettingsService
     public void SetReplaceOriginals(bool replace) => Current = Current with { ReplaceOriginals = replace };
 
     public void SetLaunchArguments(string arguments) => Current = Current with { LaunchArguments = arguments };
+
+    /// <summary>Remembers the DXVK variant the user picked, so the next install offers the same one.</summary>
+    public void SetDxvkVariant(string variantId) => Current = Current with { DxvkVariant = variantId };
 
     public void SetWindowBounds(WindowBounds? bounds) => Current = Current with { Bounds = bounds };
 

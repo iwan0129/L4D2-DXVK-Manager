@@ -94,10 +94,28 @@ else
                 : $"Installs the 32-bit DXVK d3d9.dll and a dxvk.conf into {DXVKFolder}.")
         </p>
         <p class="muted">@dxvkStatus</p>
-        <div class="row">
+        <label class="row" style="margin-top:10px">
+            DXVK build
+            <select value="@dxvkVariantId" disabled="@busy"
+                    @onchange="e => SelectDXVKVariant(e.Value as string)">
+                @foreach (DXVKVariant option in DXVKVariant.All)
+                {
+                    <option value="@option.Id" selected="@(option.Id == dxvkVariantId)">@option.DisplayName</option>
+                }
+            </select>
+        </label>
+        @if (switchingVariant)
+        {
+            <div class="muted" style="margin-top:6px">
+                @(DXVKVariant.FromId(installedDXVKVariant).DisplayName) is installed; installing replaces it with
+                @(DXVKVariant.FromId(dxvkVariantId).DisplayName). The two are separate builds and are not
+                comparable by version.
+            </div>
+        }
+        <div class="row" style="margin-top:10px">
             <span class="badge @(dxvkInstalled ? "ok" : "warn")">@(dxvkInstalled ? "installed" : "not installed")</span>
             <button class="btn primary" disabled="@(busy || !canInstallDXVK)" @onclick="InstallDXVK">
-                @(dxvkUpdate?.UpdateAvailable == true ? "Update DXVK" : "Install DXVK")
+                @(dxvkInstallLabel)
             </button>
             <button class="btn" disabled="@(busy || !dxvkInstalled)" @onclick="CheckDXVKUpdate">
                 Check for update
@@ -182,11 +200,29 @@ else
     private bool dxvkInstalled;
     private DXVKUpdateState? dxvkUpdate;
 
+    /// <summary>The variant the installer will use; seeded from the persisted setting.</summary>
+    private string dxvkVariantId = DXVKVariant.Upstream.Id;
+
+    /// <summary>The variant recorded by the last install, or upstream when none is recorded.</summary>
+    private string installedDXVKVariant = DXVKVariant.Upstream.Id;
+
+    private DXVKVariant dxvkVariant => DXVKVariant.FromId(dxvkVariantId);
+
     /// <summary>
-    /// An installed wrapper can only be replaced when a check found a newer release; a missing one
-    /// is always installable.
+    /// True when the selected variant differs from the installed one, so the button says "Switch"
+    /// rather than "Update".
     /// </summary>
-    private bool canInstallDXVK => !dxvkInstalled || dxvkUpdate?.UpdateAvailable == true;
+    private bool switchingVariant =>
+        dxvkInstalled && !string.Equals(installedDXVKVariant, dxvkVariantId, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// An installed wrapper can only be replaced when a check found a newer release of the same
+    /// variant, or when a different variant is selected; a missing one is always installable.
+    /// </summary>
+    private bool canInstallDXVK => !dxvkInstalled || switchingVariant || dxvkUpdate?.UpdateAvailable == true;
+
+    private string dxvkInstallLabel =>
+        switchingVariant ? $"Switch to {dxvkVariant.DisplayName}" : dxvkUpdate?.UpdateAvailable == true ? "Update DXVK" : "Install DXVK";
 
     private string dxvkStatus =>
         !dxvkInstalled
@@ -194,6 +230,12 @@ else
             : dxvkUpdate is null
                 ? "Run \"Check for update\" to see whether a newer DXVK release is available."
                 : dxvkUpdate.Message;
+
+    private void SelectDXVKVariant(string? id)
+    {
+        dxvkVariantId = DXVKVariant.FromId(id).Id;
+        Patches.SetDxvkVariant(dxvkVariantId);
+    }
 
     /// <summary>
     /// Whether "Launch patched" may run. With the originals replaced the launch runs the patched
@@ -222,7 +264,15 @@ else
         staged = gameDirectory is not null && PatchService.StagingIsCurrent(gameDirectory);
         replaceOriginals = Patches.ReplaceOriginals;
         launchArguments = Patches.LaunchArguments;
-        dxvkInstalled = gameDirectory is not null && Patches.InspectDXVK(gameDirectory).Installed;
+        DXVKState dxvk = gameDirectory is null
+            ? new DXVKState(false, false, string.Empty, string.Empty, string.Empty, DXVKVariant.Upstream.Id)
+            : Patches.InspectDXVK(gameDirectory);
+        dxvkInstalled = dxvk.Installed;
+        installedDXVKVariant = dxvk.InstalledVariant;
+        if (gameDirectory is null)
+        {
+            dxvkVariantId = Patches.DxvkVariant;
+        }
         if (!dxvkInstalled)
         {
             dxvkUpdate = null;
@@ -438,9 +488,10 @@ else
         }
 
         string? dir = gameDirectory;
-        await RunAsync("Installing DXVK", async progress =>
+        DXVKVariant variant = dxvkVariant;
+        await RunAsync($"Installing {variant.DisplayName}", async progress =>
         {
-            DXVKResult result = await Task.Run(() => Patches.InstallDXVK(dir, progress));
+            DXVKResult result = await Task.Run(() => Patches.InstallDXVK(dir, variant, progress));
             AppendMessage(result.Message);
         });
         await CheckDXVKUpdate();
@@ -456,7 +507,7 @@ else
         string? dir = gameDirectory;
         return RunAsync("Checking for a DXVK update", async _ =>
         {
-            DXVKUpdateState state = await Task.Run(() => Patches.CheckDXVKUpdate(dir));
+            DXVKUpdateState state = await Task.Run(() => Patches.CheckDXVKUpdate(dir, dxvkVariant));
             dxvkUpdate = state;
             AppendMessage(state.Message);
         }, refresh: false);

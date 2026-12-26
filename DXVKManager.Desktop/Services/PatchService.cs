@@ -357,13 +357,21 @@ public sealed class PatchService
     /// <summary>Reports whether the DXVK wrapper is present in the patch folder.</summary>
     public DXVKState InspectDXVK(string gameDirectory) => DXVKInstaller.Inspect(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals));
 
-    /// <summary>
-    /// Compares the installed wrapper with the newest published DXVK release, so the UI can enable
-    /// the install button only when a first install or an upgrade is possible.
-    /// </summary>
-    public DXVKUpdateState CheckDXVKUpdate(string gameDirectory) => dxvk.CheckUpdate(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals));
+    /// <summary>The DXVK variant the user last selected, persisted across runs.</summary>
+    public string DxvkVariant => settings.Current.DxvkVariant;
 
-    public DXVKResult InstallDXVK(string gameDirectory, IProgress<PatchProgress>? progress = null) => dxvk.Install(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), progress);
+    public void SetDxvkVariant(string variantId) => settings.SetDxvkVariant(DXVKVariant.FromId(variantId).Id);
+
+    /// <summary>
+    /// Compares the installed wrapper with the newest published release of <paramref name="variant"/>,
+    /// so the UI can enable the install button only when a first install, a variant switch, or an
+    /// upgrade is possible.
+    /// </summary>
+    public DXVKUpdateState CheckDXVKUpdate(string gameDirectory, DXVKVariant? variant = null) =>
+        dxvk.CheckUpdate(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant);
+
+    public DXVKResult InstallDXVK(string gameDirectory, DXVKVariant? variant = null, IProgress<PatchProgress>? progress = null) =>
+        dxvk.Install(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant, progress);
 
     public DXVKResult RemoveDXVK(string gameDirectory) => DXVKInstaller.Remove(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), LogDXVK);
 }

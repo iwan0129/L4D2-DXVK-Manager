@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Compression;
 using System.Net.Http;
 using System.Text;
 using DXVKManager.Core.Archive;
@@ -9,11 +8,12 @@ namespace DXVKManager.Core.Game;
 /// <summary>
 /// Installs DXVK's Direct3D 9 wrapper into the Left 4 Dead 2 folder. The game is 32-bit, so only
 /// the x32 <c>d3d9.dll</c> from the release archive is used, next to a small <c>dxvk.conf</c>.
-/// The archive comes from the newest published release, falling back to <see cref="Version"/>.
+/// The archive comes from the newest published release of the selected <see cref="DXVKVariant"/>,
+/// falling back to that variant's pinned version.
 /// </summary>
 public sealed class DXVKInstaller
 {
-    /// <summary>The release used when the GitHub API cannot be reached.</summary>
+    /// <summary>The upstream release used when the GitHub API cannot be reached.</summary>
     public const string Version = "3.2.1";
 
     public const string DllFileName = "d3d9.dll";
@@ -74,32 +74,36 @@ public sealed class DXVKInstaller
 
     public static string ConfText => string.Join(Environment.NewLine, ConfLines) + Environment.NewLine;
 
-    public static string DownloadUrl(string version) =>
-        $"https://github.com/doitsujin/dxvk/releases/download/v{version}/dxvk-{version}.tar.gz";
+    public static string DownloadUrl(string version) => DXVKVariant.Upstream.DownloadUrl(version);
 
     /// <summary>The archive the pinned fallback version points at.</summary>
-    public string FallbackUrl => DownloadUrl(version);
+    public string FallbackUrl => DXVKVariant.Upstream.DownloadUrl(version);
 
     /// <summary>
     /// Reports whether the wrapper and its configuration are already in the game folder, together
-    /// with the version recorded by the last install.
+    /// with the version and variant recorded by the last install.
     /// </summary>
     public static DXVKState Inspect(string gameDirectory) => new(
         File.Exists(DllPath(gameDirectory)),
         File.Exists(ConfPath(gameDirectory)),
         DllPath(gameDirectory),
         ConfPath(gameDirectory),
-        ReadInstalledVersion(gameDirectory));
+        ReadInstalledVersion(gameDirectory),
+        ReadInstalledVariant(gameDirectory));
 
     public static string DllPath(string gameDirectory) => Path.Combine(gameDirectory, DllFileName);
 
     public static string ConfPath(string gameDirectory) => Path.Combine(gameDirectory, ConfFileName);
 
     /// <summary>
-    /// Downloads the newest release archive, extracts the 32-bit wrapper and writes the
-    /// configuration. An already installed wrapper is never downgraded.
+    /// Downloads the newest release archive of <paramref name="variant"/>, extracts the 32-bit
+    /// wrapper and writes the configuration. An already installed wrapper is never downgraded within
+    /// its own variant; switching variant is always allowed because the two are not comparable.
     /// </summary>
-    public DXVKResult Install(string gameDirectory, IProgress<PatchProgress>? progress = null)
+    public DXVKResult Install(
+        string gameDirectory,
+        DXVKVariant? variant = null,
+        IProgress<PatchProgress>? progress = null)
     {
         if (!Directory.Exists(gameDirectory))
         {
@@ -112,11 +116,13 @@ public sealed class DXVKInstaller
             return new DXVKResult(false, "left4dead2.exe is missing from the game folder.");
         }
 
-        Log($"dxvk install start: target {gameDirectory}");
-        DXVKReleaseInfo release = ResolveRelease();
+        DXVKVariant selected = variant ?? DXVKVariant.Upstream;
+        Log($"dxvk install start: target {gameDirectory}, variant {selected.Id}");
+        DXVKReleaseInfo release = ResolveRelease(selected);
         Log($"dxvk release resolved: v{release.Version} from {release.Source} ({release.ArchiveUrl})");
         string installed = ReadInstalledVersion(gameDirectory);
-        if (DXVKVersion.TryParse(installed, out _) && !DXVKVersion.IsNewer(release.Version, installed))
+        bool sameVariant = string.Equals(ReadInstalledVariant(gameDirectory), selected.Id, StringComparison.OrdinalIgnoreCase);
+        if (sameVariant && DXVKVersion.TryParse(installed, out _) && !DXVKVersion.IsNewer(release.Version, installed))
         {
             Log($"dxvk install skipped: v{installed} already installed, v{release.Version} is not newer");
             return new DXVKResult(
@@ -130,13 +136,13 @@ public sealed class DXVKInstaller
         {
             Log($"dxvk download start: {release.ArchiveUrl}");
             string extracted;
-            using (Stream archiveStream = OpenArchive(temp, release, progress))
+            using (Stream archiveStream = OpenArchive(temp, release, selected, progress))
             {
-                string? member = TarArchive.ExtractMember(archiveStream, ArchiveMember, temp);
+                string? member = ExtractMember(archiveStream, selected, release, temp);
                 if (member is null)
                 {
-                    Log($"dxvk extract failed: {release.ArchiveUrl} has no {ArchiveMember}");
-                    return new DXVKResult(false, $"{release.ArchiveUrl} does not contain {ArchiveMember}.");
+                    Log($"dxvk extract failed: {release.ArchiveUrl} has no {selected.ArchiveMember}");
+                    return new DXVKResult(false, $"{release.ArchiveUrl} does not contain {selected.ArchiveMember}.");
                 }
 
                 extracted = member;
@@ -145,13 +151,13 @@ public sealed class DXVKInstaller
 
             File.Copy(extracted, DllPath(gameDirectory), overwrite: true);
             File.WriteAllText(ConfPath(gameDirectory), ConfText, new UTF8Encoding(false));
-            File.WriteAllText(VersionPath(gameDirectory), release.Version + "\n", new UTF8Encoding(false));
+            File.WriteAllText(VersionPath(gameDirectory), MarkerText(release.Version, selected), new UTF8Encoding(false));
             Log(
-                $"dxvk installed v{release.Version}: {DllPath(gameDirectory)}, {ConfPath(gameDirectory)}, " +
+                $"dxvk installed {selected.Id} v{release.Version}: {DllPath(gameDirectory)}, {ConfPath(gameDirectory)}, " +
                 $"{VersionPath(gameDirectory)}");
             return new DXVKResult(
                 true,
-                $"Installed DXVK {release.Version} ({DllFileName} + {ConfFileName}) from the {release.Source}.");
+                $"Installed {selected.DisplayName} {release.Version} ({DllFileName} + {ConfFileName}) from the {release.Source}.");
         }
         catch (Exception exception) when (exception is IOException or HttpRequestException or InvalidDataException or EndOfStreamException)
         {
@@ -165,61 +171,108 @@ public sealed class DXVKInstaller
     }
 
     /// <summary>
-    /// Uses the newest published release, falling back to the pinned <see cref="Version"/> when the
-    /// GitHub API cannot be reached. The fallback is surfaced through <see cref="DXVKReleaseInfo.Source"/>
-    /// so the install message can say which release was used.
+    /// Uses the newest published release of <paramref name="variant"/>, falling back to its pinned
+    /// version when the GitHub API cannot be reached. The fallback is surfaced through
+    /// <see cref="DXVKReleaseInfo.Source"/> so the install message can say which release was used.
     /// </summary>
-    internal DXVKReleaseInfo ResolveRelease()
+    internal DXVKReleaseInfo ResolveRelease(DXVKVariant? variant = null)
     {
-        DXVKReleaseInfo? latest = releases.TryLatest();
+        DXVKVariant selected = variant ?? DXVKVariant.Upstream;
+        DXVKReleaseInfo? latest = releases.TryLatest(selected);
         return latest is not null
             ? latest
-            : new DXVKReleaseInfo(version, FallbackUrl, $"pinned fallback release v{version}");
+            : new DXVKReleaseInfo(
+                selected.PinnedVersion,
+                selected.DownloadUrl(selected.PinnedVersion),
+                $"pinned fallback release v{selected.PinnedVersion}");
     }
 
     /// <summary>
-    /// Compares the newest published release with the wrapper recorded in <paramref name="gameDirectory"/>.
-    /// An update is available when DXVK is missing, or when the newest release is newer than the
-    /// installed version (an unreadable marker counts as the oldest).
+    /// Compares the newest published release of <paramref name="variant"/> with the wrapper recorded
+    /// in <paramref name="gameDirectory"/>. An update is available when DXVK is missing, when the
+    /// installed wrapper is a different variant (a switch, never a downgrade), or when the newest
+    /// release is newer than the installed version of the same variant.
     /// </summary>
-    public DXVKUpdateState CheckUpdate(string gameDirectory)
+    public DXVKUpdateState CheckUpdate(string gameDirectory, DXVKVariant? variant = null)
     {
         if (!Directory.Exists(gameDirectory))
         {
-            return new DXVKUpdateState(false, string.Empty, null, false, $"Game folder not found: {gameDirectory}");
+            return new DXVKUpdateState(
+                false, string.Empty, null, false, DXVKVariant.Upstream, string.Empty,
+                $"Game folder not found: {gameDirectory}");
         }
 
+        DXVKVariant selected = variant ?? DXVKVariant.Upstream;
         string installed = ReadInstalledVersion(gameDirectory);
-        DXVKReleaseInfo release = ResolveRelease();
-        Log($"dxvk update check: installed v{(installed.Length > 0 ? installed : "unknown")}, newest v{release.Version}");
+        string installedVariant = ReadInstalledVariant(gameDirectory);
+        DXVKReleaseInfo release = ResolveRelease(selected);
+        Log(
+            $"dxvk update check: installed {installedVariant} v{(installed.Length > 0 ? installed : "unknown")}, " +
+            $"newest {selected.Id} v{release.Version}");
 
         if (!File.Exists(DllPath(gameDirectory)))
         {
-            return new DXVKUpdateState(false, installed, release.Version, true,
-                $"DXVK is not installed; v{release.Version} is available.");
+            return new DXVKUpdateState(false, installed, release.Version, true, selected, installedVariant,
+                $"DXVK is not installed; {selected.DisplayName} v{release.Version} is available.");
+        }
+
+        if (!string.Equals(installedVariant, selected.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            DXVKVariant current = DXVKVariant.FromId(installedVariant);
+            return new DXVKUpdateState(
+                true, installed, release.Version, true, selected, installedVariant,
+                $"Installed {current.DisplayName} v{installed}; installing {selected.DisplayName} " +
+                $"v{release.Version} switches the wrapper.");
         }
 
         bool newer = DXVKVersion.IsNewer(release.Version, installed);
         string message = newer
             ? $"DXVK v{release.Version} is newer than the installed v{(installed.Length > 0 ? installed : "unknown")}."
             : $"DXVK v{(installed.Length > 0 ? installed : release.Version)} is the newest available (v{release.Version}).";
-        return new DXVKUpdateState(true, installed, release.Version, newer, message);
+        return new DXVKUpdateState(true, installed, release.Version, newer, selected, installedVariant, message);
     }
 
     /// <summary>Where the installed version marker lives; absent for wrappers installed by hand.</summary>
     public static string VersionPath(string gameDirectory) => Path.Combine(gameDirectory, VersionFileName);
 
+    /// <summary>
+    /// The marker contents: the version on the first line, and the variant on a second line for
+    /// every variant but upstream, whose marker has always held the bare version.
+    /// </summary>
+    internal static string MarkerText(string version, DXVKVariant variant) =>
+        variant.Id == DXVKVariant.Upstream.Id ? version + "\n" : version + "\n" + variant.Id + "\n";
+
     private static string ReadInstalledVersion(string gameDirectory)
     {
-        string path = VersionPath(gameDirectory);
         try
         {
-            return File.Exists(path) ? File.ReadAllText(path).Trim() : string.Empty;
+            return File.Exists(VersionPath(gameDirectory))
+                ? File.ReadAllLines(VersionPath(gameDirectory)).FirstOrDefault()?.Trim() ?? string.Empty
+                : string.Empty;
         }
         catch (IOException)
         {
             // An unreadable marker simply means the version is unknown.
             return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Reads the variant recorded by the last install. Markers written before variants existed hold
+    /// only a version, which means upstream.
+    /// </summary>
+    private static string ReadInstalledVariant(string gameDirectory)
+    {
+        try
+        {
+            string[] lines = File.Exists(VersionPath(gameDirectory))
+                ? File.ReadAllLines(VersionPath(gameDirectory))
+                : [];
+            return lines.Length > 1 ? lines[1].Trim() : DXVKVariant.Upstream.Id;
+        }
+        catch (IOException)
+        {
+            return DXVKVariant.Upstream.Id;
         }
     }
 
@@ -258,21 +311,33 @@ public sealed class DXVKInstaller
     }
 
     /// <summary>
-    /// Opens the release archive as a decompressed tar stream. The network body is first written to
-    /// <paramref name="temp"/> so the response can be disposed safely and the reader never races it.
+    /// Extracts the 32-bit wrapper from the archive stream, using the reader that matches the
+    /// variant's packaging.
     /// </summary>
-    private GZipStream OpenArchive(string temp, DXVKReleaseInfo release, IProgress<PatchProgress>? progress)
+    private static string? ExtractMember(Stream archiveStream, DXVKVariant variant, DXVKReleaseInfo release, string temp) =>
+        variant.ArchiveKind == DXVKArchiveKind.Zip
+            ? ZipArchive.ExtractMember(archiveStream, variant.ArchiveMember, temp)
+            : TarArchive.ExtractMember(archiveStream, variant.ArchiveMember, temp);
+
+    /// <summary>
+    /// Opens the release archive as a readable stream. Upstream publishes a gzip-compressed tar, which
+    /// is decompressed here; the gplasync fork publishes a plain zip, which is read as-is. The network
+    /// body is first written to <paramref name="temp"/> so the response can be disposed safely and the
+    /// reader never races it.
+    /// </summary>
+    private Stream OpenArchive(string temp, DXVKReleaseInfo release, DXVKVariant variant, IProgress<PatchProgress>? progress)
     {
+        string extension = variant.ArchiveKind == DXVKArchiveKind.Zip ? ".zip" : ".tar.gz";
         Stream source = archive is not null
             ? archive()
             : File.OpenRead(
                 Download(
-                    Path.Combine(temp, "dxvk-" + release.Version + ".tar.gz"),
+                    Path.Combine(temp, "dxvk-" + release.Version + extension),
                     release.ArchiveUrl,
                     progress,
                     Log));
 
-        return Decompress(source);
+        return variant.ArchiveKind == DXVKArchiveKind.Zip ? source : Decompress(source);
     }
 
     /// <summary>
@@ -379,11 +444,12 @@ public sealed class DXVKInstaller
         }
     }
 
-    private static GZipStream Decompress(Stream compressed)
+    private static System.IO.Compression.GZipStream Decompress(Stream compressed)
     {
         try
         {
-            return new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: false);
+            return new System.IO.Compression.GZipStream(
+                compressed, System.IO.Compression.CompressionMode.Decompress, leaveOpen: false);
         }
         catch
         {
@@ -412,12 +478,14 @@ public sealed class DXVKInstaller
 /// <param name="Installed">True when <c>d3d9.dll</c> is in the game folder.</param>
 /// <param name="ConfInstalled">True when <c>dxvk.conf</c> is in the game folder.</param>
 /// <param name="InstalledVersion">The version recorded by the last install; empty when unknown.</param>
+/// <param name="InstalledVariant">The variant recorded by the last install; upstream when unknown.</param>
 public sealed record DXVKState(
     bool Installed,
     bool ConfInstalled,
     string DllPath,
     string ConfPath,
-    string InstalledVersion);
+    string InstalledVersion,
+    string InstalledVariant);
 
 /// <summary>Outcome of an install or remove operation.</summary>
 public sealed record DXVKResult(bool Success, string Message);
@@ -428,11 +496,15 @@ public sealed record DXVKResult(bool Success, string Message);
 /// <param name="Installed">True when <c>d3d9.dll</c> is in the folder.</param>
 /// <param name="InstalledVersion">The version recorded by the last install; empty when unknown.</param>
 /// <param name="LatestVersion">The newest release version, or <c>null</c> when the folder is unusable.</param>
-/// <param name="UpdateAvailable">True when installing would add or upgrade the wrapper.</param>
+/// <param name="UpdateAvailable">True when installing would add, switch, or upgrade the wrapper.</param>
+/// <param name="Variant">The variant that was checked.</param>
+/// <param name="InstalledVariant">The variant recorded by the last install; upstream when unknown.</param>
 /// <param name="Message">A sentence for the log and the DXVK card.</param>
 public sealed record DXVKUpdateState(
     bool Installed,
     string InstalledVersion,
     string? LatestVersion,
     bool UpdateAvailable,
+    DXVKVariant Variant,
+    string InstalledVariant,
     string Message);
