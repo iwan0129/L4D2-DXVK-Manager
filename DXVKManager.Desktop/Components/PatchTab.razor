@@ -200,11 +200,18 @@ else
     private bool dxvkInstalled;
     private DXVKUpdateState? dxvkUpdate;
 
-    /// <summary>The variant the installer will use; seeded from the persisted setting.</summary>
+    /// <summary>The variant the installer will use; seeded from the installed wrapper.</summary>
     private string dxvkVariantId = DXVKVariant.Upstream.Id;
 
     /// <summary>The variant recorded by the last install, or upstream when none is recorded.</summary>
     private string installedDXVKVariant = DXVKVariant.Upstream.Id;
+
+    /// <summary>
+    /// The variant the last refresh took from the game folder, or null when it kept the user's
+    /// choice. Only a change in the recorded variant re-seeds, so a manual pick survives the
+    /// refreshes that unrelated operations trigger.
+    /// </summary>
+    private string? seededDXVKVariant;
 
     private DXVKVariant dxvkVariant => DXVKVariant.FromId(dxvkVariantId);
 
@@ -269,10 +276,16 @@ else
             : Patches.InspectDXVK(gameDirectory);
         dxvkInstalled = dxvk.Installed;
         installedDXVKVariant = dxvk.InstalledVariant;
-        if (gameDirectory is null)
+        DXVKVariantSelection.Selection selection =
+            DXVKVariantSelection.Select(dxvk, Patches.DxvkVariant, seededDXVKVariant);
+        if (selection.Seeded is not null)
         {
-            dxvkVariantId = Patches.DxvkVariant;
+            // Persist the installed variant so a restart shows the same build as the game folder.
+            Patches.SetDxvkVariant(selection.Seeded);
         }
+
+        dxvkVariantId = selection.VariantId;
+        seededDXVKVariant = selection.Seeded;
         if (!dxvkInstalled)
         {
             dxvkUpdate = null;

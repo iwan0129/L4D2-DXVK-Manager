@@ -263,6 +263,14 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   build the DXVK card installs; the selection is persisted, so reopening the app
   never silently moves a folder from one build to the other. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
+
+**`DXVKVariantSelection`** (`DXVKManager.Desktop/Services/DXVKVariantSelection.cs`) — decides
+which build the DXVK card's **DXVK build** dropdown shows on a refresh. With a wrapper
+installed the answer comes from the variant recorded in `dxvk.version`, so the dropdown never
+shows a stale choice; without one it falls back to the persisted setting. The result also says
+whether the folder's variant was taken over: `PatchTab` persists that value and remembers it,
+and re-seeds only when the recorded variant changes, so a manual pick survives the refreshes
+that unrelated operations trigger and an install re-seeds to the build just written.
 - `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
   `IProgress<PatchProgress>` so the UI can report phase, count and current file.
 
@@ -456,6 +464,11 @@ and non-Windows assets, zip extraction of `x32/d3d9.dll` through a leading
 folder, the two-line gplasync marker against upstream's single line, an install
 from a synthetic gplasync release, and the downgrade guard treating a variant
 switch as neither an upgrade nor a downgrade.
+
+`DXVKVariantSelectionTests.cs` covers the dropdown's seeding: the variant read back from a
+`dxvk.version` marker, a marker without a variant line counting as upstream, no re-seed while
+the folder is unchanged, the persisted fallback when no wrapper is installed, and a re-seed
+after an install of another build.
 
 `DXVKDirectoryTests.cs` pins the install-location rule: `.laapatched` when a
 patched tree exists, the game folder otherwise. `GameTreeMirrorTests.cs` covers

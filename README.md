@@ -93,7 +93,9 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   [doitsujin/dxvk](https://github.com/doitsujin/dxvk/releases) and the gplasync
   fork [Digger1955/dxvk-all](https://github.com/Digger1955/dxvk-all/releases);
   the choice is persisted, the fork ships a zip archive instead of a tarball and
-  enables `dxvk.enableAsync` itself. The recorded build is part of the version
+  enables `dxvk.enableAsync` itself. On start the selector shows the build the
+  game folder actually holds, taken from the version marker, and an install
+  re-selects the build it wrote. The recorded build is part of the version
   marker, so a different build always offers a **Switch** rather than an update,
   and the downgrade guard only compares versions within the same build. The
   Patch tab shows whether DXVK is already installed, offers Install/Remove and a
