@@ -96,7 +96,7 @@ else
         <p class="muted">@dxvkStatus</p>
         <label class="row" style="margin-top:10px">
             DXVK build
-            <select value="@dxvkVariantId" disabled="@busy"
+            <select class="form-select" value="@dxvkVariantId" disabled="@busy"
                     @onchange="e => SelectDXVKVariant(e.Value as string)">
                 @foreach (DXVKVariant option in DXVKVariant.All)
                 {

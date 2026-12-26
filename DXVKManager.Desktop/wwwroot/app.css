@@ -266,6 +266,42 @@ input[type="text"] {
     font: inherit;
 }
 
+/* Matches the text inputs above; the arrow is drawn here so the OS look never shows through. */
+select.form-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--surface-2);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a8b0bd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 30px 6px 10px;
+    font: inherit;
+    cursor: pointer;
+}
+
+select.form-select:hover:not(:disabled) {
+    border-color: var(--button-border);
+}
+
+select.form-select:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+select.form-select:disabled {
+    color: var(--text-muted);
+    cursor: default;
+    opacity: 0.6;
+}
+
+select.form-select option {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
 code.launch {
     display: block;
     background: var(--surface-2);
