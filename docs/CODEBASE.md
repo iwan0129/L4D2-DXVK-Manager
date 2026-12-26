@@ -272,9 +272,8 @@ resolves the newest release, reads the recorded version and returns a
 `DXVKUpdateState` telling the UI whether installing would add or upgrade the
 wrapper; an unreadable marker counts as the oldest version, so no case can offer
 a downgrade. The generated
-configuration carries exactly four settings: `d3d9.maxFrameLatency = 1`,
-`d3d9.textureMemory = 1024`, `dxvk.enableNvLowLatency2 = True` and
-`d3d9.adapterGroups = True`. The constructor
+configuration carries exactly three settings: `d3d9.maxFrameLatency = 1`,
+`dxvk.enableNvLowLatency2 = True` and `d3d9.adapterGroups = True`. The constructor
 takes an optional `Func<Stream>` archive factory and an optional
 `DXVKReleaseResolver`, which are the seams the unit tests use to feed a
 synthetic archive and a canned API response instead of the network.

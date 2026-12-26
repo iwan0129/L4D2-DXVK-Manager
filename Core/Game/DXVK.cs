@@ -68,7 +68,6 @@ public sealed class DXVKInstaller
     public static IReadOnlyList<string> ConfLines { get; } =
     [
         "d3d9.maxFrameLatency = 1",
-        "d3d9.textureMemory = 1024",
         "dxvk.enableNvLowLatency2 = True",
         "d3d9.adapterGroups = True",
     ];

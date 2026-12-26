@@ -250,7 +250,6 @@ public class DXVKInstallerTests
         Assert.IsTrue(DXVKInstaller.ConfLines.SequenceEqual(
         [
             "d3d9.maxFrameLatency = 1",
-            "d3d9.textureMemory = 1024",
             "dxvk.enableNvLowLatency2 = True",
             "d3d9.adapterGroups = True",
         ]));

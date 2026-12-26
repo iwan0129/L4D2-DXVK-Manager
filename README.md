@@ -83,8 +83,8 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   `x32/d3d9.dll` wrapper (the game is 32-bit) into the patch folder —
   `.laapatched` when a patched tree exists, otherwise the game folder next to
   `left4dead2.exe` — and writes a `dxvk.conf` beside it with
-  `d3d9.maxFrameLatency = 1`, `d3d9.textureMemory = 1024`,
-  `dxvk.enableNvLowLatency2 = True` and `d3d9.adapterGroups = True`. When the
+  `d3d9.maxFrameLatency = 1`, `dxvk.enableNvLowLatency2 = True` and
+  `d3d9.adapterGroups = True`. When the
   API cannot be reached the installer
   falls back to the pinned release and says so in the result message. An
   existing install is never downgraded: the version is recorded in a
