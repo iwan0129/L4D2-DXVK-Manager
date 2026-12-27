@@ -36,6 +36,7 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 ## Contents
 
 - [Features](#features)
+- [Comparisons](#comparisons)
 - [Requirements](#requirements)
 - [Build](#build)
 - [Run](#run)
@@ -92,9 +93,10 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   **DXVK build** selector picks between upstream
   [doitsujin/dxvk](https://github.com/doitsujin/dxvk/releases) and the gplasync
   fork [Digger1955/dxvk-all](https://github.com/Digger1955/dxvk-all/releases);
-  the choice is persisted, the fork ships a zip archive instead of a tarball and
-  enables `dxvk.enableAsync` itself. On start the selector shows the build the
-  game folder actually holds, taken from the version marker, and an install
+  the choice is persisted, the fork ships a zip archive instead of a tarball,
+  enables `dxvk.enableAsync` itself and gets an extra `dxvk.allowFse = False`
+  line. On start the selector shows the build the game folder actually holds,
+  taken from the version marker, and an install
   re-selects the build it wrote. The recorded build is part of the version
   marker, so a different build always offers a **Switch** rather than an update,
   and the downgrade guard only compares versions within the same build. The
@@ -122,6 +124,35 @@ Steam launch option that re-applies the patch on every launch, so Steam's
   instead of growing unbounded.
 - **About tab** — an in-app summary of what the patcher does (LAA patching,
   patched tree, DXVK, launch handling, Steam options) plus the running version.
+
+## Comparisons
+
+Both DXVK builds are installed the same way — the same 32-bit `x32/d3d9.dll`
+goes into the same place, and both write the same three base `dxvk.conf` lines.
+What differs is where the wrapper comes from and which extra settings the fork
+needs. No benchmarks were run for this table; the notes are qualitative.
+
+### DXVK builds
+
+| Build | Advantages | Trade-offs |
+|---|---|---|
+| **Upstream DXVK** ([doitsujin/dxvk](https://github.com/doitsujin/dxvk/releases)) | The reference wrapper, published as a `tar.gz` and tracked at the newest release, so it updates on its own. Needs no extra configuration beyond the shared base lines and does not show the gplasync alt-tab blackout. | No async graphics pipeline, so first-use stutter and 1% lows are whatever the base wrapper produces. |
+| **DXVK-ALL (gplasync)** ([Digger1955/dxvk-all](https://github.com/Digger1955/dxvk-all/releases)) | Enables its async graphics pipeline by default, which targets first-use stutter and 1% lows rather than average FPS. Needs `dxvk.allowFse = False` to stay windowed across alt-tab. | Ships a `zip` archive and is pinned to version 2.6.10, so it does not track upstream releases. The async pipeline costs a larger shader cache. |
+
+Switching between the two builds is always offered and is never treated as a
+downgrade, because their version numbers are not comparable.
+
+### DXVK configuration
+
+| Setting | Written for | Advantages | Trade-offs |
+|---|---|---|---|
+| `d3d9.maxFrameLatency = 1` | both builds | Keeps the D3D9 queue short, so input lag stays low. | Can trade a little average throughput for latency. |
+| `dxvk.enableNvLowLatency2 = True` | both builds | Lets NVIDIA drivers apply their low-latency path. | No effect on non-NVIDIA hardware. |
+| `d3d9.adapterGroups = True` | both builds | Exposes multi-adapter configurations correctly to the 32-bit game. | None in practice for single-GPU systems. |
+| `dxvk.allowFse = False` | gplasync only | Stops the fork from handing the Vulkan driver an exclusive-fullscreen request while the D3D9 swapchain is windowed, which is what showed up as a black screen after an alt-tab. | Keeps the game windowed even when a fullscreen request is made. |
+
+Upstream never receives the extra key, so its `dxvk.conf` holds only the three
+base lines.
 
 ## Requirements
 
