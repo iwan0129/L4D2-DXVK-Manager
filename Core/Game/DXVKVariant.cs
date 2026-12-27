@@ -59,6 +59,20 @@ public sealed record DXVKVariant(
     public static DXVKVariant FromId(string? id) =>
         All.FirstOrDefault(v => string.Equals(v.Id, id, StringComparison.OrdinalIgnoreCase)) ?? Upstream;
 
+    /// <summary>
+    /// The escape hatch the gplasync fork reads in <c>NormalizePresentParameters</c> to keep the
+    /// swap chain windowed no matter what the game asks for.
+    /// </summary>
+    public const string ForceWindowedEnvironmentVariable = "DXVK_FORCE_WINDOWED";
+
+    /// <summary>
+    /// Whether the variant needs <see cref="ForceWindowedEnvironmentVariable"/> set to <c>1</c> on
+    /// the launched game. The fork restores its window mode when it loses focus, which leaves Left
+    /// 4 Dead 2 in exclusive fullscreen with a black screen after an alt-tab; upstream has no such
+    /// restore and must keep its own behaviour.
+    /// </summary>
+    public bool ForcesWindowed => Id == GplAsync.Id;
+
     /// <summary>GitHub's releases endpoint for this variant's repository; no token is required.</summary>
     public string LatestReleaseUrl => $"https://api.github.com/repos/{Repository}/releases/latest";
 

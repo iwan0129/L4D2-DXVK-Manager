@@ -230,6 +230,16 @@ public sealed class PatchService
     }
 
     /// <summary>
+    /// Environment overrides for the launched game, keyed by variable name. Only the gplasync fork
+    /// needs one: it forces the swap chain windowed so an alt-tab cannot drop the game into
+    /// exclusive fullscreen. Upstream gets an empty set and launches exactly as before.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> LaunchEnvironment(string variantId) =>
+        DXVKVariant.FromId(variantId).ForcesWindowed
+            ? new Dictionary<string, string> { [DXVKVariant.ForceWindowedEnvironmentVariable] = "1" }
+            : new Dictionary<string, string>();
+
+    /// <summary>
     /// Starts the patched executable. With <paramref name="replaceOriginals"/> off that is the
     /// staged copy, so the staged tree is built first when it is missing or stale; with the
     /// originals replaced the game file is already patched and no staged tree is needed.
@@ -263,6 +273,11 @@ public sealed class PatchService
                 Arguments = args,
                 UseShellExecute = false,
             };
+            foreach ((string name, string value) in LaunchEnvironment(settings.Current.DxvkVariant))
+            {
+                start.Environment[name] = value;
+            }
+
             Process.Start(start);
             return new LaunchResult(true, $"Started {Path.GetFileName(exe)} {args}".Trim());
         }

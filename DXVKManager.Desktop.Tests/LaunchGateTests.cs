@@ -1,4 +1,5 @@
 using System.IO;
+using DXVKManager.Core.Game;
 using DXVKManager.Desktop.Services;
 
 namespace DXVKManager.Desktop.Tests;
@@ -65,6 +66,22 @@ public class LaunchGateTests
         {
             Directory.Delete(game, recursive: true);
         }
+    }
+
+    [TestMethod]
+    public void GplAsyncLaunchForcesTheSwapChainWindowed()
+    {
+        IReadOnlyDictionary<string, string> environment = PatchService.LaunchEnvironment(DXVKVariant.GplAsync.Id);
+
+        Assert.AreEqual("1", environment[DXVKVariant.ForceWindowedEnvironmentVariable]);
+    }
+
+    [TestMethod]
+    public void UpstreamLaunchLeavesTheEnvironmentUntouched()
+    {
+        Assert.IsFalse(PatchService.LaunchEnvironment(DXVKVariant.Upstream.Id).ContainsKey(DXVKVariant.ForceWindowedEnvironmentVariable));
+        Assert.IsFalse(PatchService.LaunchEnvironment(string.Empty).ContainsKey(DXVKVariant.ForceWindowedEnvironmentVariable));
+        Assert.IsFalse(PatchService.LaunchEnvironment("no-such-variant").ContainsKey(DXVKVariant.ForceWindowedEnvironmentVariable));
     }
 
     [TestMethod]

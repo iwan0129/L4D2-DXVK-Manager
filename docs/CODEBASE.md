@@ -243,6 +243,11 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   `left4dead2.exe` with the staging directory as working directory; with it on
   it starts the in-place patched game file with the game directory as working
   directory and never builds the staged tree.
+- `LaunchEnvironment(variantId)` — pure helper for the environment the game is
+  started with. The gplasync fork restores its window mode on focus loss, which
+  drops the game into exclusive fullscreen after an alt-tab, so it gets
+  `DXVK_FORCE_WINDOWED=1`; every other variant gets an empty set and launches
+  exactly as before.
 - `Restore(gameDirectory, path)` — staged mode deletes the staged copy; replace
   mode restores from `.laabak` and removes the `.laapatched` copy.
 - `BuildLaunchScript` / `WriteLaunchScript` — generates `l4d2_laa.bat`, which
