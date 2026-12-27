@@ -23,7 +23,7 @@ public class DXVKInstallerTests
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("x32-payload", File.ReadAllText(DXVKInstaller.DllPath(game)));
-            Assert.AreEqual(DXVKInstaller.ConfText, File.ReadAllText(DXVKInstaller.ConfPath(game)));
+            Assert.AreEqual(DXVKInstaller.ConfText(DXVKVariant.Upstream), File.ReadAllText(DXVKInstaller.ConfPath(game)));
 
             DXVKState state = DXVKInstaller.Inspect(game);
             Assert.IsTrue(state.Installed);
@@ -254,7 +254,36 @@ public class DXVKInstallerTests
             "d3d9.adapterGroups = True",
         ]));
 
-        StringAssert.Contains(DXVKInstaller.ConfText, "d3d9.maxFrameLatency = 1");
+        StringAssert.Contains(DXVKInstaller.ConfText(DXVKVariant.Upstream), "d3d9.maxFrameLatency = 1");
+    }
+
+    [TestMethod]
+    public void GplAsyncConfDisablesFullscreenStateExchange()
+    {
+        Assert.IsTrue(DXVKVariant.GplAsync.ConfLines.SequenceEqual(
+        [
+            "d3d9.maxFrameLatency = 1",
+            "dxvk.enableNvLowLatency2 = True",
+            "d3d9.adapterGroups = True",
+            "dxvk.allowFse = False",
+        ]));
+
+        Assert.AreEqual(
+            "d3d9.maxFrameLatency = 1" + Environment.NewLine +
+            "dxvk.enableNvLowLatency2 = True" + Environment.NewLine +
+            "d3d9.adapterGroups = True" + Environment.NewLine +
+            "dxvk.allowFse = False" + Environment.NewLine,
+            DXVKInstaller.ConfText(DXVKVariant.GplAsync));
+    }
+
+    [TestMethod]
+    public void UpstreamConfKeepsTheSharedSettingsOnly()
+    {
+        Assert.IsTrue(DXVKVariant.Upstream.ConfLines.SequenceEqual(DXVKInstaller.BaseConfLines));
+        Assert.IsFalse(DXVKInstaller.ConfText(DXVKVariant.Upstream).Contains("dxvk.allowFse"));
+
+        // An unknown or empty id must not pick up the fork's extra key either.
+        Assert.IsFalse(DXVKInstaller.ConfText(DXVKVariant.FromId("no-such-variant")).Contains("dxvk.allowFse"));
     }
 
     [TestMethod]

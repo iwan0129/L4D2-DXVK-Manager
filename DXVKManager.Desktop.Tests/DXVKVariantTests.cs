@@ -130,6 +130,7 @@ public class DXVKVariantTests
             Assert.AreEqual("2.6.10", marker[0]);
             Assert.AreEqual("gplasync", marker[1]);
             Assert.AreEqual("gplasync", DXVKInstaller.Inspect(game).InstalledVariant);
+            Assert.IsTrue(File.ReadAllText(DXVKInstaller.ConfPath(game)).Contains("dxvk.allowFse = False"));
         }
         finally
         {

@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using DXVKManager.Core.Game;
 using DXVKManager.Desktop.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -28,7 +28,7 @@ public class DXVKVariantSelectionTests
     private void WriteInstalled(string version, DXVKVariant variant)
     {
         File.WriteAllBytes(Path.Combine(gameDirectory, DXVKInstaller.DllFileName), new byte[] { 0 });
-        File.WriteAllText(Path.Combine(gameDirectory, DXVKInstaller.ConfFileName), DXVKInstaller.ConfText);
+        File.WriteAllText(Path.Combine(gameDirectory, DXVKInstaller.ConfFileName), DXVKInstaller.ConfText(DXVKVariant.Upstream));
         File.WriteAllText(DXVKInstaller.VersionPath(gameDirectory), DXVKInstaller.MarkerText(version, variant));
     }
 

@@ -64,15 +64,20 @@ public sealed class DXVKInstaller
 
     static DXVKInstaller() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("L4D2-DXVK-Manager");
 
-    /// <summary>The DXVK configuration written next to the wrapper.</summary>
-    public static IReadOnlyList<string> ConfLines { get; } =
+    /// <summary>The DXVK settings every variant writes next to its wrapper.</summary>
+    public static IReadOnlyList<string> BaseConfLines { get; } =
     [
         "d3d9.maxFrameLatency = 1",
         "dxvk.enableNvLowLatency2 = True",
         "d3d9.adapterGroups = True",
     ];
 
-    public static string ConfText => string.Join(Environment.NewLine, ConfLines) + Environment.NewLine;
+    /// <summary>The configuration written next to the upstream wrapper.</summary>
+    public static IReadOnlyList<string> ConfLines => DXVKVariant.Upstream.ConfLines;
+
+    /// <summary>The configuration written next to <paramref name="variant"/>'s wrapper.</summary>
+    public static string ConfText(DXVKVariant? variant) =>
+        string.Join(Environment.NewLine, DXVKVariant.FromId(variant?.Id).ConfLines) + Environment.NewLine;
 
     public static string DownloadUrl(string version) => DXVKVariant.Upstream.DownloadUrl(version);
 
@@ -150,7 +155,7 @@ public sealed class DXVKInstaller
             }
 
             File.Copy(extracted, DllPath(gameDirectory), overwrite: true);
-            File.WriteAllText(ConfPath(gameDirectory), ConfText, new UTF8Encoding(false));
+            File.WriteAllText(ConfPath(gameDirectory), ConfText(selected), new UTF8Encoding(false));
             File.WriteAllText(VersionPath(gameDirectory), MarkerText(release.Version, selected), new UTF8Encoding(false));
             Log(
                 $"dxvk installed {selected.Id} v{release.Version}: {DllPath(gameDirectory)}, {ConfPath(gameDirectory)}, " +

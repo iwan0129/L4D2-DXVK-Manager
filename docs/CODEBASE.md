@@ -243,11 +243,6 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   `left4dead2.exe` with the staging directory as working directory; with it on
   it starts the in-place patched game file with the game directory as working
   directory and never builds the staged tree.
-- `LaunchEnvironment(variantId)` — pure helper for the environment the game is
-  started with. The gplasync fork restores its window mode on focus loss, which
-  drops the game into exclusive fullscreen after an alt-tab, so it gets
-  `DXVK_FORCE_WINDOWED=1`; every other variant gets an empty set and launches
-  exactly as before.
 - `Restore(gameDirectory, path)` — staged mode deletes the staged copy; replace
   mode restores from `.laabak` and removes the `.laapatched` copy.
 - `BuildLaunchScript` / `WriteLaunchScript` — generates `l4d2_laa.bat`, which
@@ -268,18 +263,13 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   build the DXVK card installs; the selection is persisted, so reopening the app
   never silently moves a folder from one build to the other. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
-- `SyncForcedWindowed(variant)` — keeps the user-scope `DXVK_FORCE_WINDOWED`
-  environment variable in step with the variant on disk: a successful gplasync
-  install writes `1`, an upstream install and *Remove DXVK* clear it. Steam
-  starts the game itself, so the process-level `LaunchEnvironment` override only
-  covers *Launch patched*; the user-level variable is what a Steam launch sees.
-  The variable is account-wide while it is set, so it also applies to the user's
-  other Direct3D 9 games. The write goes through an injectable
-  `Action<string, string?>` so the install and remove paths stay testable.
-  `SyncForcedWindowedAtStartup` re-runs the same sync from `App.OnStartup` against the
-  variant already recorded in the game folder, so a game patched before this existed
-  still gets the variable even though the install button is disabled while the variant
-  is current.
+  The wrapper's configuration is per variant: `DXVKVariant.ConfLines` returns the
+  shared `DXVKInstaller.BaseConfLines` for upstream and appends
+  `dxvk.allowFse = False` for gplasync, because the fork exchanges fullscreen state
+  when the window loses focus and that leaves Left 4 Dead 2 in exclusive fullscreen
+  with a black screen after an alt-tab. `DXVKInstaller.ConfText(variant)` renders it;
+  the parameterless `ConfText` keeps the upstream text for callers that install the
+  default variant.
 
 **`DXVKVariantSelection`** (`DXVKManager.Desktop/Services/DXVKVariantSelection.cs`) — decides
 which build the DXVK card's **DXVK build** dropdown shows on a refresh. With a wrapper

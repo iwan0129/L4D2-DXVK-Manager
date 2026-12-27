@@ -69,22 +69,6 @@ public class LaunchGateTests
     }
 
     [TestMethod]
-    public void GplAsyncLaunchForcesTheSwapChainWindowed()
-    {
-        IReadOnlyDictionary<string, string> environment = PatchService.LaunchEnvironment(DXVKVariant.GplAsync.Id);
-
-        Assert.AreEqual("1", environment[DXVKVariant.ForceWindowedEnvironmentVariable]);
-    }
-
-    [TestMethod]
-    public void UpstreamLaunchLeavesTheEnvironmentUntouched()
-    {
-        Assert.IsFalse(PatchService.LaunchEnvironment(DXVKVariant.Upstream.Id).ContainsKey(DXVKVariant.ForceWindowedEnvironmentVariable));
-        Assert.IsFalse(PatchService.LaunchEnvironment(string.Empty).ContainsKey(DXVKVariant.ForceWindowedEnvironmentVariable));
-        Assert.IsFalse(PatchService.LaunchEnvironment("no-such-variant").ContainsKey(DXVKVariant.ForceWindowedEnvironmentVariable));
-    }
-
-    [TestMethod]
     public void LaunchNeedsBuildFallsBackToStagingStateForTheFolderVariant()
     {
         string game = Path.Combine(Path.GetTempPath(), "laa-launch-gate", Guid.NewGuid().ToString("N"));
