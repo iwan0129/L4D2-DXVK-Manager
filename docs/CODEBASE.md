@@ -268,6 +268,18 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   build the DXVK card installs; the selection is persisted, so reopening the app
   never silently moves a folder from one build to the other. `PatchService` also supplies the `Action<string>` log sink that routes
   every DXVK step to the bounded `startup.log`.
+- `SyncForcedWindowed(variant)` — keeps the user-scope `DXVK_FORCE_WINDOWED`
+  environment variable in step with the variant on disk: a successful gplasync
+  install writes `1`, an upstream install and *Remove DXVK* clear it. Steam
+  starts the game itself, so the process-level `LaunchEnvironment` override only
+  covers *Launch patched*; the user-level variable is what a Steam launch sees.
+  The variable is account-wide while it is set, so it also applies to the user's
+  other Direct3D 9 games. The write goes through an injectable
+  `Action<string, string?>` so the install and remove paths stay testable.
+  `SyncForcedWindowedAtStartup` re-runs the same sync from `App.OnStartup` against the
+  variant already recorded in the game folder, so a game patched before this existed
+  still gets the variable even though the install button is disabled while the variant
+  is current.
 
 **`DXVKVariantSelection`** (`DXVKManager.Desktop/Services/DXVKVariantSelection.cs`) — decides
 which build the DXVK card's **DXVK build** dropdown shows on a refresh. With a wrapper

@@ -505,7 +505,7 @@ public class DXVKInstallerTests
     }
 
     /// <summary>Builds a gzip-compressed tar stream holding the given members.</summary>
-    private static MemoryStream BuildArchive(params (string Name, string Content)[] members)
+    internal static MemoryStream BuildArchive(params (string Name, string Content)[] members)
     {
         MemoryStream tar = new();
         foreach ((string name, string content) in members)

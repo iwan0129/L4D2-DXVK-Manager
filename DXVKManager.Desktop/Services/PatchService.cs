@@ -19,6 +19,7 @@ public sealed class PatchService
 
     private readonly SettingsService settings;
     private readonly DXVKInstaller dxvk;
+    private readonly Action<string, string?> setUserEnvironment;
 
     public PatchService(SettingsService settings)
         : this(settings, new DXVKInstaller(releases: new DXVKReleaseResolver(log: LogDXVK), log: LogDXVK))
@@ -26,10 +27,48 @@ public sealed class PatchService
     }
 
     public PatchService(SettingsService settings, DXVKInstaller dxvk)
+        : this(settings, dxvk, SetUserEnvironmentVariable)
+    {
+    }
+
+    public PatchService(SettingsService settings, DXVKInstaller dxvk, Action<string, string?> setUserEnvironment)
     {
         this.settings = settings;
         this.dxvk = dxvk;
+        this.setUserEnvironment = setUserEnvironment;
     }
+
+    /// <summary>
+    /// Writes an environment variable that outlives this process, so a game Steam launches itself
+    /// still sees it. User scope keeps the change to the current account and needs no elevation.
+    /// </summary>
+    private static void SetUserEnvironmentVariable(string name, string? value) =>
+        Environment.SetEnvironmentVariable(name, value, EnvironmentVariableTarget.User);
+
+    /// <summary>
+    /// Keeps the user-level <see cref="DXVKVariant.ForceWindowedEnvironmentVariable"/> in sync with
+    /// the variant that is on disk. The process-level override in <see cref="LaunchPatched"/> only
+    /// covers launches from this app; Steam starts the game itself, so the variable has to live in
+    /// the user environment for those launches too. A <c>null</c> value removes it.
+    /// </summary>
+    private void SyncForcedWindowed(DXVKVariant variant)
+    {
+        string name = DXVKVariant.ForceWindowedEnvironmentVariable;
+        bool force = variant.ForcesWindowed;
+        setUserEnvironment(name, force ? "1" : null);
+        LogDXVK(force
+            ? $"dxvk env: {name}=1 written to the user environment for {variant.Id}"
+            : $"dxvk env: {name} removed from the user environment ({variant.Id})");
+    }
+
+    /// <summary>
+    /// The short note appended to an install or remove message when the user-level override changed,
+    /// so the UI states what now applies to games Steam launches.
+    /// </summary>
+    private static string ForcedWindowedNote(DXVKVariant variant) =>
+        variant.ForcesWindowed
+            ? $" {DXVKVariant.ForceWindowedEnvironmentVariable}=1 is set in the user environment; restart Steam so it passes the variable to the game."
+            : $" {DXVKVariant.ForceWindowedEnvironmentVariable} was removed from the user environment.";
 
     /// <summary>The bounded startup log every DXVK step is recorded to.</summary>
     private static string DXVKLogPath => Path.Combine(SettingsService.DataDirectory, "startup.log");
@@ -385,10 +424,52 @@ public sealed class PatchService
     public DXVKUpdateState CheckDXVKUpdate(string gameDirectory, DXVKVariant? variant = null) =>
         dxvk.CheckUpdate(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant);
 
-    public DXVKResult InstallDXVK(string gameDirectory, DXVKVariant? variant = null, IProgress<PatchProgress>? progress = null) =>
-        dxvk.Install(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant, progress);
+    public DXVKResult InstallDXVK(string gameDirectory, DXVKVariant? variant = null, IProgress<PatchProgress>? progress = null)
+    {
+        DXVKVariant selected = variant ?? DXVKVariant.Upstream;
+        DXVKResult result = dxvk.Install(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), selected, progress);
+        if (!result.Success)
+        {
+            return result;
+        }
 
-    public DXVKResult RemoveDXVK(string gameDirectory) => DXVKInstaller.Remove(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), LogDXVK);
+        SyncForcedWindowed(selected);
+        return result with { Message = result.Message + ForcedWindowedNote(selected) };
+    }
+
+    /// <summary>
+    /// Re-applies the user-level override for an install that is already on disk. The install button
+    /// stays disabled while the selected variant is current, so without this a folder holding
+    /// gplasync would never get the variable until the user switched variants and back.
+    /// </summary>
+    public void SyncForcedWindowedAtStartup() => SyncForcedWindowedAtStartup(ResolveGameDirectory());
+
+    public void SyncForcedWindowedAtStartup(string? gameDirectory)
+    {
+        if (gameDirectory is null)
+        {
+            return;
+        }
+
+        DXVKState state = DXVKInstaller.Inspect(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals));
+        if (!state.Installed)
+        {
+            return;
+        }
+
+        SyncForcedWindowed(DXVKVariant.FromId(state.InstalledVariant));
+    }
+
+    public DXVKResult RemoveDXVK(string gameDirectory)
+    {
+        DXVKResult result = DXVKInstaller.Remove(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), LogDXVK);
+
+        // The wrapper is gone, so the override the fork needed no longer applies to any game.
+        SyncForcedWindowed(DXVKVariant.Upstream);
+        return result.Success
+            ? result with { Message = result.Message + ForcedWindowedNote(DXVKVariant.Upstream) }
+            : result;
+    }
 }
 
 /// <summary>Outcome of building the hard-linked, patched staging tree.</summary>

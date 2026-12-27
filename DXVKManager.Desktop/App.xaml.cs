@@ -34,6 +34,7 @@ public partial class App : System.Windows.Application
 
         var provider = services.BuildServiceProvider();
         provider.GetRequiredService<SettingsService>().Load();
+        provider.GetRequiredService<PatchService>().SyncForcedWindowedAtStartup();
 
         var window = new MainWindow(provider, provider.GetRequiredService<SettingsService>());
         window.Closed += (_, _) => RequestShutdown();
