@@ -30,7 +30,7 @@ Steam launch option that re-applies the patch on every launch, so Steam's
 ## App preview
 
 <p align="center">
-  <img src="Images/Screenshot.png" alt="L4D2 DXVK Manager showing the Patch tab with LAA binaries, launch options and DXVK controls" width="1000">
+  <img src="Images/Screenshot-v1.1.5.png" alt="L4D2 DXVK Manager showing the Patch tab with LAA binaries, launch options and DXVK controls" width="1000">
 </p>
 
 ## Contents
