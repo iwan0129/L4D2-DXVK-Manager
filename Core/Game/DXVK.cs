@@ -104,11 +104,14 @@ public sealed class DXVKInstaller
     /// Downloads the newest release archive of <paramref name="variant"/>, extracts the 32-bit
     /// wrapper and writes the configuration. An already installed wrapper is never downgraded within
     /// its own variant; switching variant is always allowed because the two are not comparable.
+    /// The release lookup and the archive download are awaited, and
+    /// <paramref name="cancellationToken"/> aborts an in-flight download.
     /// </summary>
-    public DXVKResult Install(
+    public async Task<DXVKResult> InstallAsync(
         string gameDirectory,
         DXVKVariant? variant = null,
-        IProgress<PatchProgress>? progress = null)
+        IProgress<PatchProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (!Directory.Exists(gameDirectory))
         {
@@ -123,7 +126,7 @@ public sealed class DXVKInstaller
 
         DXVKVariant selected = variant ?? DXVKVariant.Upstream;
         Log($"dxvk install start: target {gameDirectory}, variant {selected.Id}");
-        DXVKReleaseInfo release = ResolveRelease(selected);
+        DXVKReleaseInfo release = await ResolveReleaseAsync(selected, cancellationToken).ConfigureAwait(false);
         Log($"dxvk release resolved: v{release.Version} from {release.Source} ({release.ArchiveUrl})");
         string installed = ReadInstalledVersion(gameDirectory);
         bool sameVariant = string.Equals(ReadInstalledVariant(gameDirectory), selected.Id, StringComparison.OrdinalIgnoreCase);
@@ -141,9 +144,10 @@ public sealed class DXVKInstaller
         {
             Log($"dxvk download start: {release.ArchiveUrl}");
             string extracted;
-            using (Stream archiveStream = OpenArchive(temp, release, selected, progress))
+            await using (Stream archiveStream = await OpenArchiveAsync(temp, release, selected, progress, cancellationToken).ConfigureAwait(false))
             {
-                string? member = ExtractMember(archiveStream, selected, release, temp);
+                string? member = await Task.Run(() => ExtractMember(archiveStream, selected, release, temp), cancellationToken)
+                    .ConfigureAwait(false);
                 if (member is null)
                 {
                     Log($"dxvk extract failed: {release.ArchiveUrl} has no {selected.ArchiveMember}");
@@ -155,8 +159,10 @@ public sealed class DXVKInstaller
             }
 
             File.Copy(extracted, DllPath(gameDirectory), overwrite: true);
-            File.WriteAllText(ConfPath(gameDirectory), ConfText(selected), new UTF8Encoding(false));
-            File.WriteAllText(VersionPath(gameDirectory), MarkerText(release.Version, selected), new UTF8Encoding(false));
+            await File.WriteAllTextAsync(ConfPath(gameDirectory), ConfText(selected), new UTF8Encoding(false), cancellationToken)
+                .ConfigureAwait(false);
+            await File.WriteAllTextAsync(VersionPath(gameDirectory), MarkerText(release.Version, selected), new UTF8Encoding(false), cancellationToken)
+                .ConfigureAwait(false);
             Log(
                 $"dxvk installed {selected.Id} v{release.Version}: {DllPath(gameDirectory)}, {ConfPath(gameDirectory)}, " +
                 $"{VersionPath(gameDirectory)}");
@@ -180,10 +186,12 @@ public sealed class DXVKInstaller
     /// version when the GitHub API cannot be reached. The fallback is surfaced through
     /// <see cref="DXVKReleaseInfo.Source"/> so the install message can say which release was used.
     /// </summary>
-    internal DXVKReleaseInfo ResolveRelease(DXVKVariant? variant = null)
+    internal async Task<DXVKReleaseInfo> ResolveReleaseAsync(
+        DXVKVariant? variant = null,
+        CancellationToken cancellationToken = default)
     {
         DXVKVariant selected = variant ?? DXVKVariant.Upstream;
-        DXVKReleaseInfo? latest = releases.TryLatest(selected);
+        DXVKReleaseInfo? latest = await releases.TryLatestAsync(selected, cancellationToken).ConfigureAwait(false);
         return latest is not null
             ? latest
             : new DXVKReleaseInfo(
@@ -198,7 +206,10 @@ public sealed class DXVKInstaller
     /// installed wrapper is a different variant (a switch, never a downgrade), or when the newest
     /// release is newer than the installed version of the same variant.
     /// </summary>
-    public DXVKUpdateState CheckUpdate(string gameDirectory, DXVKVariant? variant = null)
+    public async Task<DXVKUpdateState> CheckUpdateAsync(
+        string gameDirectory,
+        DXVKVariant? variant = null,
+        CancellationToken cancellationToken = default)
     {
         if (!Directory.Exists(gameDirectory))
         {
@@ -210,7 +221,7 @@ public sealed class DXVKInstaller
         DXVKVariant selected = variant ?? DXVKVariant.Upstream;
         string installed = ReadInstalledVersion(gameDirectory);
         string installedVariant = ReadInstalledVariant(gameDirectory);
-        DXVKReleaseInfo release = ResolveRelease(selected);
+        DXVKReleaseInfo release = await ResolveReleaseAsync(selected, cancellationToken).ConfigureAwait(false);
         Log(
             $"dxvk update check: installed {installedVariant} v{(installed.Length > 0 ? installed : "unknown")}, " +
             $"newest {selected.Id} v{release.Version}");
@@ -330,37 +341,54 @@ public sealed class DXVKInstaller
     /// body is first written to <paramref name="temp"/> so the response can be disposed safely and the
     /// reader never races it.
     /// </summary>
-    private Stream OpenArchive(string temp, DXVKReleaseInfo release, DXVKVariant variant, IProgress<PatchProgress>? progress)
+    private async Task<Stream> OpenArchiveAsync(
+        string temp,
+        DXVKReleaseInfo release,
+        DXVKVariant variant,
+        IProgress<PatchProgress>? progress,
+        CancellationToken cancellationToken)
     {
         string extension = variant.ArchiveKind == DXVKArchiveKind.Zip ? ".zip" : ".tar.gz";
         Stream source = archive is not null
             ? archive()
             : File.OpenRead(
-                Download(
+                await DownloadAsync(
                     Path.Combine(temp, "dxvk-" + release.Version + extension),
                     release.ArchiveUrl,
                     progress,
-                    Log));
+                    Log,
+                    cancellationToken).ConfigureAwait(false));
 
         return variant.ArchiveKind == DXVKArchiveKind.Zip ? source : Decompress(source);
     }
 
     /// <summary>
     /// Downloads the release archive into <paramref name="path"/>, copying it in chunks and reporting
-    /// the bytes received after every chunk. Throws <see cref="IOException"/> when no data arrives
-    /// within <see cref="ReadTimeout"/>.
+    /// the bytes received after every chunk. <paramref name="cancellationToken"/> cancels both the
+    /// request and the copy.
     /// </summary>
-    private static string Download(
+    private static async Task<string> DownloadAsync(
         string path,
         string releaseUrl,
         IProgress<PatchProgress>? progress,
-        Action<string>? log)
+        Action<string>? log,
+        CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = Http
-            .GetAsync(releaseUrl, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None)
-            .GetAwaiter()
-            .GetResult();
+        using HttpResponseMessage response = await Http
+            .GetAsync(releaseUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
 
+        return await WriteToDiskAsync(response, path, releaseUrl, progress, log, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<string> WriteToDiskAsync(
+        HttpResponseMessage response,
+        string path,
+        string releaseUrl,
+        IProgress<PatchProgress>? progress,
+        Action<string>? log,
+        CancellationToken cancellationToken)
+    {
         if (!response.IsSuccessStatusCode)
         {
             log?.Invoke($"dxvk download failed: HTTP {(int)response.StatusCode} for {releaseUrl}");
@@ -371,9 +399,9 @@ public sealed class DXVKInstaller
         log?.Invoke($"dxvk download: {Format(total)} expected from {releaseUrl}");
         try
         {
-            using Stream body = response.Content.ReadAsStream();
-            using FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.None, ChunkSize);
-            long copied = CopyWithProgress(body, file, total, progress);
+            await using Stream body = response.Content.ReadAsStream(CancellationToken.None);
+            await using FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.None, ChunkSize);
+            long copied = await CopyWithProgressAsync(body, file, total, progress, null, cancellationToken).ConfigureAwait(false);
             log?.Invoke($"dxvk download complete: {Format(copied)} written to {path}");
         }
         catch
@@ -388,43 +416,61 @@ public sealed class DXVKInstaller
     /// <summary>
     /// Copies <paramref name="source"/> to <paramref name="destination"/> in <see cref="ChunkSize"/>
     /// chunks, reporting downloaded bytes after each chunk and failing when a chunk does not arrive.
+    /// Each chunk is awaited rather than blocked on, and <paramref name="cancellationToken"/> aborts
+    /// the copy from the caller.
     /// </summary>
-    internal static long CopyWithProgress(
+    internal static async Task<long> CopyWithProgressAsync(
         Stream source,
         Stream destination,
         long total,
         IProgress<PatchProgress>? progress,
-        TimeSpan? readTimeout = null)
+        TimeSpan? readTimeout = null,
+        CancellationToken cancellationToken = default)
     {
         byte[] buffer = new byte[ChunkSize];
         long copied = 0;
         int read;
-        while ((read = ReadChunk(source, buffer, readTimeout ?? ReadTimeout)) > 0)
+        while ((read = await ReadChunkAsync(source, buffer, readTimeout ?? ReadTimeout, cancellationToken).ConfigureAwait(false)) > 0)
         {
-            destination.Write(buffer, 0, read);
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             copied += read;
             progress?.Report(Report(copied, total));
         }
 
-        destination.Flush();
+        await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
         return copied;
     }
 
-    /// <summary>Reads one chunk, aborting with a clear message when the server stops sending data.</summary>
-    private static int ReadChunk(Stream source, byte[] buffer, TimeSpan readTimeout)
+    /// <summary>
+    /// Reads one chunk, aborting with a clear message when the server stops sending data. A
+    /// cancellation requested by the caller is passed through untouched instead.
+    /// </summary>
+    private static async Task<int> ReadChunkAsync(
+        Stream source,
+        byte[] buffer,
+        TimeSpan readTimeout,
+        CancellationToken cancellationToken)
     {
         using CancellationTokenSource timeout = new(readTimeout);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            return source.ReadAsync(buffer.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult();
+            return await source.ReadAsync(buffer.AsMemory(), linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (OperationCanceledException)
         {
-            throw new IOException(
-                $"The DXVK download stalled: no data arrived for {readTimeout.TotalSeconds:0} seconds. " +
-                "Check the network connection or a proxy, then try again.");
+            throw Stall(readTimeout);
         }
     }
+
+    private static IOException Stall(TimeSpan readTimeout) =>
+        new(
+            $"The DXVK download stalled: no data arrived for {readTimeout.TotalSeconds:0} seconds. " +
+            "Check the network connection or a proxy, then try again.");
 
     private static PatchProgress Report(long copied, long total) =>
         new((int)Math.Min(copied, int.MaxValue), total <= 0 ? 0 : (int)Math.Min(total, int.MaxValue), string.Empty, "Downloading DXVK")

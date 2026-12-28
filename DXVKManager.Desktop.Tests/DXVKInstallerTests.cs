@@ -27,19 +27,56 @@ public class DXVKReleaseTests
     }
 
     [TestMethod]
-    public void TryLatestReturnsNullWhenTheRequestFails()
+    public async Task TryLatestAsyncReturnsNullWhenTheRequestFails()
     {
         var resolver = new DXVKReleaseResolver(() => throw new HttpRequestException("offline"));
 
-        Assert.IsNull(resolver.TryLatest());
+        Assert.IsNull(await resolver.TryLatestAsync());
     }
 
     [TestMethod]
-    public void TryLatestReturnsNullWhenThePayloadIsNotJson()
+    public async Task TryLatestAsyncReturnsNullWhenThePayloadIsNotJson()
     {
         var resolver = new DXVKReleaseResolver(() => "not json");
 
-        Assert.IsNull(resolver.TryLatest());
+        Assert.IsNull(await resolver.TryLatestAsync());
+    }
+
+    [TestMethod]
+    public async Task TryLatestAsyncReadsTheReleaseFromTheInjectedPayload()
+    {
+        var resolver = new DXVKReleaseResolver(() => """{"tag_name":"v2.5.1","assets":[]}""");
+
+        DXVKReleaseInfo? release = await resolver.TryLatestAsync();
+
+        Assert.IsNotNull(release);
+        Assert.AreEqual("2.5.1", release.Version);
+        Assert.AreEqual("latest release", release.Source);
+    }
+
+    [TestMethod]
+    public async Task TryLatestAsyncHonoursCancellation()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        bool observed = false;
+        var resolver = new DXVKReleaseResolver(
+            jsonFactoryAsync: token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult("""{"tag_name":"v2.5.1","assets":[]}""");
+            });
+
+        try
+        {
+            await resolver.TryLatestAsync(cancellationToken: cancelled.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            observed = true;
+        }
+
+        Assert.IsTrue(observed, "a cancelled token should surface as OperationCanceledException");
     }
 
     [TestMethod]

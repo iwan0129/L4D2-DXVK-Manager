@@ -340,7 +340,7 @@ else
         }
         return RunAsync("Building patched tree", async progress =>
         {
-            StagingResult result = await Task.Run(() => Patches.BuildStaging(dir, progress));
+            StagingResult result = await PatchService.BuildStagingAsync(dir, progress);
             AppendMessage($"Staged tree: {result.Patched} binar{(result.Patched == 1 ? "y" : "ies")} patched in {result.Directory}.");
             foreach (string problem in result.Problems)
             {
@@ -374,7 +374,7 @@ else
         return RunAsync("Launching game", async progress =>
         {
             progress.Report(new PatchProgress(0, 1, string.Empty, "Starting patched executable"));
-            LaunchResult result = await Task.Run(() => Patches.LaunchPatched(dir, replaceOriginals: replaceOriginals));
+            LaunchResult result = await Patches.LaunchPatchedAsync(dir, replaceOriginals: replaceOriginals);
             progress.Report(new PatchProgress(1, 1, string.Empty, "Starting patched executable"));
             AppendMessage(result.Message);
         });
@@ -394,7 +394,7 @@ else
         }
         return RunAsync("Patching binary", async progress =>
         {
-            PatchOutcome outcome = await Task.Run(() => Patches.Apply(dir, path, progress));
+            PatchOutcome outcome = await Patches.ApplyAsync(dir, path, progress);
             Append(outcome);
         });
     }
@@ -418,7 +418,7 @@ else
         return RunAsync("Reverting binary", async progress =>
         {
             progress.Report(new PatchProgress(0, 1, path, "Reverting binary"));
-            PatchOutcome outcome = await Task.Run(() => Patches.Restore(dir, path));
+            PatchOutcome outcome = await Patches.RestoreAsync(dir, path);
             progress.Report(new PatchProgress(1, 1, path, "Reverting binary"));
             Append(outcome);
         });
@@ -450,7 +450,7 @@ else
             int index = 0;
             foreach (string path in paths)
             {
-                PatchOutcome outcome = await Task.Run(() => Patches.Restore(dir, path));
+                PatchOutcome outcome = await Patches.RestoreAsync(dir, path);
                 Append(outcome);
                 index++;
             }
@@ -480,13 +480,13 @@ else
         {
             if (!replace)
             {
-                await Task.Run(() => Patches.BuildStaging(dir, progress));
+                await PatchService.BuildStagingAsync(dir, progress);
             }
 
             int index = 0;
             foreach (PeTargetStatus target in targets)
             {
-                PatchOutcome outcome = await Task.Run(() => Patches.Apply(dir, target.Path, progress));
+                PatchOutcome outcome = await Patches.ApplyAsync(dir, target.Path, progress);
                 Append(outcome);
                 index++;
             }
@@ -504,7 +504,7 @@ else
         DXVKVariant variant = dxvkVariant;
         await RunAsync($"Installing {variant.DisplayName}", async progress =>
         {
-            DXVKResult result = await Task.Run(() => Patches.InstallDXVK(dir, variant, progress));
+            DXVKResult result = await Patches.InstallDXVKAsync(dir, variant, progress);
             AppendMessage(result.Message);
         });
         await CheckDXVKUpdate();
@@ -520,7 +520,7 @@ else
         string? dir = gameDirectory;
         return RunAsync("Checking for a DXVK update", async _ =>
         {
-            DXVKUpdateState state = await Task.Run(() => Patches.CheckDXVKUpdate(dir, dxvkVariant));
+            DXVKUpdateState state = await Patches.CheckDXVKUpdateAsync(dir, dxvkVariant);
             dxvkUpdate = state;
             AppendMessage(state.Message);
         }, refresh: false);

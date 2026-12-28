@@ -11,30 +11,38 @@ public static class GameTreeMirror
 {
     /// <summary>
     /// Recreates <paramref name="destination"/> as a hard-link mirror of <paramref name="source"/>,
-    /// skipping the staging folder itself and any patcher artefacts.
+    /// skipping the staging folder itself and any patcher artefacts. The directory walk and the
+    /// hard-link creation run off the calling thread and stop as soon as
+    /// <paramref name="cancellationToken"/> is signalled.
     /// </summary>
-    public static void Build(
+    public static async Task BuildAsync(
         string source,
         string destination,
         IEnumerable<string> skipRootEntries,
-        IProgress<PatchProgress>? progress = null)
+        IProgress<PatchProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         HashSet<string> skipped = new(skipRootEntries, StringComparer.OrdinalIgnoreCase);
-        int total = CountFiles(source, skipped);
+        int total = await CountFilesAsync(source, skipped, cancellationToken).ConfigureAwait(false);
         int completed = 0;
 
         Report(progress, completed, total, string.Empty, "Mirroring files");
 
         if (Directory.Exists(destination))
         {
-            Directory.Delete(destination, recursive: true);
+            await Task.Run(() => Directory.Delete(destination, recursive: true), cancellationToken).ConfigureAwait(false);
         }
 
         Directory.CreateDirectory(destination);
-        completed = MirrorDirectory(source, destination, skipped, total, ref completed, progress);
+        await Task.Run(
+            () => completed = MirrorDirectory(source, destination, skipped, total, ref completed, progress, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 
-    private static int CountFiles(string source, HashSet<string> skipped)
+    private static Task<int> CountFilesAsync(string source, HashSet<string> skipped, CancellationToken cancellationToken) =>
+        Task.Run(() => CountFiles(source, skipped, cancellationToken), cancellationToken);
+
+    private static int CountFiles(string source, HashSet<string> skipped, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(source))
         {
@@ -42,16 +50,18 @@ public static class GameTreeMirror
         }
 
         int count = 0;
-        foreach (string directory in Directory.EnumerateDirectories(source))
+        foreach (string directory in Directory.EnumerateDirectories(source, "*", SearchOption.TopDirectoryOnly))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!skipped.Contains(Path.GetFileName(directory)))
             {
-                count += CountFiles(directory, skipped);
+                count += CountFiles(directory, skipped, cancellationToken);
             }
         }
 
-        foreach (string file in Directory.EnumerateFiles(source))
+        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.TopDirectoryOnly))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!skipped.Contains(Path.GetFileName(file)))
             {
                 count++;
@@ -67,10 +77,12 @@ public static class GameTreeMirror
         HashSet<string> skipped,
         int total,
         ref int completed,
-        IProgress<PatchProgress>? progress)
+        IProgress<PatchProgress>? progress,
+        CancellationToken cancellationToken)
     {
         foreach (string directory in Directory.EnumerateDirectories(source))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string name = Path.GetFileName(directory);
             if (skipped.Contains(name))
             {
@@ -79,11 +91,12 @@ public static class GameTreeMirror
 
             string target = Path.Combine(destination, name);
             Directory.CreateDirectory(target);
-            completed = MirrorDirectory(directory, target, skipped, total, ref completed, progress);
+            completed = MirrorDirectory(directory, target, skipped, total, ref completed, progress, cancellationToken);
         }
 
         foreach (string file in Directory.EnumerateFiles(source))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string name = Path.GetFileName(file);
             if (skipped.Contains(name))
             {

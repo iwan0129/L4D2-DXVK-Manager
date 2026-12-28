@@ -165,11 +165,16 @@ Patch tab's *Load Steam options* button.
 
 ### 4.4 `GameTreeMirror.cs`
 
-`Build(source, destination, skipRootEntries)` deletes and recreates `destination`
-as an NTFS **hard-link** mirror of `source`, skipping the staging folder itself
-and other patcher artefacts. Files that must differ from the originals are
-replaced by the caller with real copies before patching. This makes the staging
-tree cost directory entries instead of gigabytes.
+`BuildAsync(source, destination, skipRootEntries, progress, cancellationToken)`
+deletes and recreates `destination` as an NTFS **hard-link** mirror of `source`,
+skipping the staging folder itself and other patcher artefacts. Files that must
+differ from the originals are replaced by the caller with real copies before
+patching. This makes the staging tree cost directory entries instead of
+gigabytes.
+
+The counting and hard-link walks run off the calling thread and stop as soon as
+the optional `CancellationToken` is signalled, while progress is reported once
+per mirrored file.
 
 ---
 
@@ -223,11 +228,11 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   `InspectStatuses(gameDirectory, replaceOriginals)` is the same logic as a pure
   static helper, so toggling the checkbox re-evaluates the status instead of
   keeping the previous mode's reading.
-- `Apply(gameDirectory, path)` — staged mode patches the copy under
+- `ApplyAsync(gameDirectory, path)` — staged mode patches the copy under
   `.laapatched`; replace mode patches in place (with backups) and keeps a
   `.laapatched` copy next to the binary for the launch script.
-- `BuildStaging(gameDirectory)` — rebuilds the hard-link mirror via
-  `GameTreeMirror.Build`, then for each target deletes the hard link, copies the
+- `BuildStagingAsync(gameDirectory)` — rebuilds the hard-link mirror via
+  `GameTreeMirror.BuildAsync`, then for each target deletes the hard link, copies the
   real file in, and patches it without backups (the tree is disposable).
   Returns `StagingResult(directory, patchedCount, problems)`.
 - `StagingIsCurrent(gameDirectory)` — true when every staged target exists and
@@ -238,14 +243,14 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
 - `LaunchTarget(gameDirectory, replaceOriginals)` — pure helper naming the
   executable to start and its working directory: the game file itself in replace
   mode, the staged copy and the staging directory otherwise.
-- `LaunchPatched(gameDirectory, arguments, replaceOriginals)` — with
+- `LaunchPatchedAsync(gameDirectory, arguments, replaceOriginals)` — with
   `replaceOriginals` off it rebuilds staging if stale, then starts the staged
   `left4dead2.exe` with the staging directory as working directory; with it on
   it starts the in-place patched game file with the game directory as working
   directory and never builds the staged tree.
-- `Restore(gameDirectory, path)` — staged mode deletes the staged copy; replace
+- `RestoreAsync(gameDirectory, path)` — staged mode deletes the staged copy; replace
   mode restores from `.laabak` and removes the `.laapatched` copy.
-- `BuildLaunchScript` / `WriteLaunchScript` — generates `l4d2_laa.bat`, which
+- `BuildLaunchScript` / `WriteLaunchScriptAsync` — generates `l4d2_laa.bat`, which
   copies every `.laapatched` image back over its target before running `%*`.
   `BuildLaunchOption` returns the Steam launch-option string
   `"<game>\l4d2_laa.bat" %command%`.
@@ -257,7 +262,7 @@ record and saves. Corrupt or unreadable files fall back to defaults. Defaults:
   tree exists in folder mode, otherwise the game folder. The
   `replaceOriginals` overload ignores a leftover staged tree, because the game
   file is the one that runs.
-- `InspectDXVK` / `CheckDXVKUpdate` / `InstallDXVK` / `RemoveDXVK` — thin wrappers over
+- `InspectDXVK` / `CheckDXVKUpdateAsync` / `InstallDXVKAsync` / `RemoveDXVK` — thin wrappers over
   `DXVKInstaller`, all routed through the mode-aware `DXVKDirectory` using the
   current `ReplaceOriginals` setting. `DxvkVariant` / `SetDxvkVariant` carry the
   build the DXVK card installs; the selection is persisted, so reopening the app
@@ -278,8 +283,9 @@ shows a stale choice; without one it falls back to the persisted setting. The re
 whether the folder's variant was taken over: `PatchTab` persists that value and remembers it,
 and re-seeds only when the recorded variant changes, so a manual pick survives the refreshes
 that unrelated operations trigger and an install re-seeds to the build just written.
-- `BuildStaging`, `Apply` and `LaunchPatched` accept an optional
+- `BuildStagingAsync`, `ApplyAsync` and `LaunchPatchedAsync` accept an optional
   `IProgress<PatchProgress>` so the UI can report phase, count and current file.
+- Every entry point above is asynchronous and takes a CancellationToken; the file and network work is awaited rather than blocking the calling thread.
 
 **`DXVKInstaller`** (`Core/Game/DXVK.cs`) — installs DXVK's Direct3D 9 wrapper
 into the patch folder. `Inspect` reports whether `d3d9.dll`, `dxvk.conf` and the
@@ -305,20 +311,27 @@ synthetic archive and a canned API response instead of the network.
 **`DXVKReleaseResolver`** (`Core/Game/DXVKRelease.cs`) — asks the variant's
 `LatestReleaseUrl` (`https://api.github.com/repos/doitsujin/dxvk/releases/latest`
 by default) for `tag_name` without a token, with a `User-Agent` and a 30-second
-timeout, and hands the payload to `DXVKVariant.ParseRelease`. `TryLatest`
-returns `null` on any network, timeout or JSON failure, and
-`DXVKInstaller.ResolveRelease` then uses the variant's pinned version and
+timeout, and hands the payload to `DXVKVariant.ParseRelease`. `TryLatestAsync`
+awaits the HTTP call.
+`TryLatestAsync` returns `null` on any network, timeout or JSON failure — but
+rethrows when the caller's own `CancellationToken` was signalled, so cancellation
+is never reported as a lookup failure — and
+`DXVKInstaller.ResolveReleaseAsync` then uses the variant's pinned version and
 reports it as `pinned fallback release v<version>` so the install message names
 the source. `DXVKVersion.IsNewer` compares dotted numeric versions; when the
-marker holds a version that is not older than the resolved one, `Install`
+marker holds a version that is not older than the resolved one, `InstallAsync`
 succeeds without touching the files — but only when the recorded variant is the
 selected one, so switching builds is never blocked by the guard. Both the resolver and the installer accept an
 `Action<string>` log sink, so every step — lookup, resolution, download size and
 completion, extraction, the written paths, removals and failures — lands in the
 bounded startup log.
 
-`Install` also accepts an `IProgress<PatchProgress>`. The response body is copied
-to a temporary file by `DXVKInstaller.CopyWithProgress` in `ChunkSize` (64 KB)
+`InstallAsync`, `CheckUpdateAsync` and `ResolveReleaseAsync` await the release
+lookup and the download instead of blocking the calling thread, and take a
+`CancellationToken` that aborts an in-flight install.
+`InstallAsync` also accepts an `IProgress<PatchProgress>`. The response body is copied
+to a temporary file by `DXVKInstaller.CopyWithProgressAsync`
+is the blocking wrapper) in `ChunkSize` (64 KB)
 chunks, reporting downloaded bytes after every chunk with a `Label` such as
 `3.1 MB / 17.8 MB (17%)`; the overlay shows that label instead of the item
 counters. Each chunk read runs under a 30-second `ReadTimeout`, so a stalled
@@ -374,14 +387,14 @@ overlay (phase, percentage, current file) driven by those values, styled by the
 `Launch` re-checks with `PatchService.LaunchNeedsBuild` and, when the patch is
 missing or stale, clears `staged` and refreshes so the button disables itself
 instead of starting an unpatched process. It then passes the checkbox state to
-`PatchService.LaunchPatched`, so replace mode launches the game file directly
+`PatchService.LaunchPatchedAsync`, so replace mode launches the game file directly
 without building the staged tree. `LoadSteamArguments` fills the launch-argument field from
 `PatchService.SteamLaunchArguments()`.
 
 Each target row also carries a **Revert** button next to "Apply LAA", and the
 button row carries **Revert all**, wired to `RevertOne`/`RevertAll` →
-`PatchService.Restore`. Both are gated by `PatchService.CanRevert`, which follows
-the mode the same way `Restore` does: the staged copy in folder mode, the
+`PatchService.RestoreAsync`. Both are gated by `PatchService.CanRevert`, which follows
+the mode the same way `RestoreAsync` does: the staged copy in folder mode, the
 `.laabak` backup or `.laapatched` copy in place when the originals are replaced.
 "Revert all" is enabled while any target passes that gate and restores only those.
 
@@ -393,15 +406,15 @@ the mode the same way `Restore` does: the staged copy in folder mode, the
    game via registry + library folders (or the saved override).
 2. UI calls `Inspect` → each target shows as `unpatched` (or already patched).
 3. User patches:
-   - **Staged mode (default)**: `BuildStaging` mirrors the game folder into
+   - **Staged mode (default)**: `BuildStagingAsync` mirrors the game folder into
      `.laapatched` with hard links and writes patched binaries there; originals
      untouched.
    - **Replace mode**: `Apply` patches the binary in place, keeps `.laabak`,
      and stores a `.laapatched` copy for the launch script.
-4. User writes the launch script (`WriteLaunchScript`) and pastes the generated
+4. User writes the launch script (`WriteLaunchScriptAsync`) and pastes the generated
    launch option (`BuildLaunchOption`) into Steam's launch options, so every
    launch re-applies the patch and survives "verify integrity".
-5. Or the user launches directly with `LaunchPatched` — the button is enabled
+5. Or the user launches directly with `LaunchPatchedAsync` — the button is enabled
    whenever a game folder is resolved and either `ReplaceOriginals` is on or
    `StagingIsCurrent` holds, and re-checks on click. Replace mode starts the
    in-place patched game file; folder mode builds the staged tree if needed and

@@ -93,35 +93,40 @@ public sealed class PatchService
     /// files are left untouched and only the staged copies are written; with it on the binary in
     /// place is patched and a <c>.laapatched</c> copy is kept for the launch script.
     /// </summary>
-    public PatchOutcome Apply(string gameDirectory, string path, IProgress<PatchProgress>? progress = null)
+    public async Task<PatchOutcome> ApplyAsync(
+        string gameDirectory,
+        string path,
+        IProgress<PatchProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         if (!settings.Current.ReplaceOriginals)
         {
-            return ApplyStaged(gameDirectory, path);
+            return await ApplyStagedAsync(gameDirectory, path, cancellationToken).ConfigureAwait(false);
         }
 
         Report(progress, 0, 1, path, "Patching binary");
-        PatchOutcome outcome = Core.Pe.LaaPatcher.Apply(path, settings.Current.KeepBackups);
+        PatchOutcome outcome = await Task.Run(() => Core.Pe.LaaPatcher.Apply(path, settings.Current.KeepBackups), cancellationToken)
+            .ConfigureAwait(false);
         if (outcome.Changed)
         {
             // Keep the patched image next to the binary so the launch script can restore it
             // without needing this app to be installed anywhere.
-            File.Copy(path, PatchedSuffix(path), overwrite: true);
+            await Task.Run(() => File.Copy(path, PatchedSuffix(path), overwrite: true), cancellationToken).ConfigureAwait(false);
         }
 
         Report(progress, 1, 1, path, "Patching binary");
         return outcome;
     }
 
-    private PatchOutcome ApplyStaged(string gameDirectory, string path)
+    private async Task<PatchOutcome> ApplyStagedAsync(string gameDirectory, string path, CancellationToken cancellationToken)
     {
         string staged = StagedPath(gameDirectory, path);
-        if (!File.Exists(staged))
+        if (!await Task.Run(() => File.Exists(staged), cancellationToken).ConfigureAwait(false))
         {
             return new PatchOutcome { Path = path, Changed = false, Message = "Staged copy is missing - build the patched tree first." };
         }
 
-        return Core.Pe.LaaPatcher.Apply(staged, settings.Current.KeepBackups);
+        return await Task.Run(() => Core.Pe.LaaPatcher.Apply(staged, settings.Current.KeepBackups), cancellationToken).ConfigureAwait(false);
     }
 
     public static string StagingDirectory(string gameDirectory) => Path.Combine(gameDirectory, StagingFolderName);
@@ -136,19 +141,24 @@ public sealed class PatchService
     /// Rebuilds the hard-linked staging tree and writes the patched images into it, leaving every
     /// original game file untouched.
     /// </summary>
-    public StagingResult BuildStaging(string gameDirectory, IProgress<PatchProgress>? progress = null)
+    public static async Task<StagingResult> BuildStagingAsync(
+        string gameDirectory,
+        IProgress<PatchProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> targets = L4D2Targets.GetTargetPaths(gameDirectory);
-        GameTreeMirror.Build(gameDirectory, StagingDirectory(gameDirectory), [StagingFolderName], progress);
+        await GameTreeMirror.BuildAsync(gameDirectory, StagingDirectory(gameDirectory), [StagingFolderName], progress, cancellationToken)
+            .ConfigureAwait(false);
 
         int patched = 0;
         List<string> problems = [];
         int index = 0;
         foreach (string target in targets)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string staged = StagedPath(gameDirectory, target);
             Report(progress, index + 1, targets.Count, target, "Patching staged binaries");
-            if (!File.Exists(target))
+            if (!await Task.Run(() => File.Exists(target), cancellationToken).ConfigureAwait(false))
             {
                 problems.Add($"{Path.GetFileName(target)}: source binary is missing.");
                 index++;
@@ -156,11 +166,11 @@ public sealed class PatchService
             }
 
             // The staged file is a hard link to the original, so unlink it before writing.
-            File.Delete(staged);
-            File.Copy(target, staged);
+            await Task.Run(() => { File.Delete(staged); File.Copy(target, staged); }, cancellationToken).ConfigureAwait(false);
 
             // The staged tree is rebuilt on demand, so no per-file backups are kept inside it.
-            PatchOutcome outcome = Core.Pe.LaaPatcher.Apply(staged, keepBackup: false);
+            PatchOutcome outcome = await Task.Run(() => Core.Pe.LaaPatcher.Apply(staged, keepBackup: false), cancellationToken)
+                .ConfigureAwait(false);
             if (outcome.Changed)
             {
                 patched++;
@@ -205,7 +215,7 @@ public sealed class PatchService
     /// <summary>
     /// Whether "Launch patched" may run. With <c>ReplaceOriginals</c> on the game file is patched
     /// in place and no staged tree is needed, so a resolved game directory is enough; otherwise
-    /// <see cref="LaunchPatched"/> builds the staged tree on demand and a current tree gates it.
+    /// <see cref="LaunchPatchedAsync"/> builds the staged tree on demand and a current tree gates it.
     /// </summary>
     public static bool CanLaunch(string? gameDirectory, bool replaceOriginals, bool staged) =>
         gameDirectory is not null && (replaceOriginals || staged);
@@ -234,11 +244,15 @@ public sealed class PatchService
     /// staged copy, so the staged tree is built first when it is missing or stale; with the
     /// originals replaced the game file is already patched and no staged tree is needed.
     /// </summary>
-    public LaunchResult LaunchPatched(string gameDirectory, string? arguments = null, bool replaceOriginals = false)
+    public async Task<LaunchResult> LaunchPatchedAsync(
+        string gameDirectory,
+        string? arguments = null,
+        bool replaceOriginals = false,
+        CancellationToken cancellationToken = default)
     {
-        if (!replaceOriginals && !StagingIsCurrent(gameDirectory))
+        if (!replaceOriginals && !await Task.Run(() => StagingIsCurrent(gameDirectory), cancellationToken).ConfigureAwait(false))
         {
-            BuildStaging(gameDirectory);
+            await BuildStagingAsync(gameDirectory, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         (string exe, string workingDirectory) = LaunchTarget(gameDirectory, replaceOriginals);
@@ -273,7 +287,7 @@ public sealed class PatchService
     }
 
     /// <summary>
-    /// Whether <see cref="Restore"/> has anything to undo for <paramref name="path"/> in the given
+    /// Whether <see cref="RestoreAsync"/> has anything to undo for <paramref name="path"/> in the given
     /// mode: the staged copy in folder mode, otherwise the backup and patched copy taken in place.
     /// </summary>
     public static bool CanRevert(string gameDirectory, string path, bool replaceOriginals) =>
@@ -281,24 +295,27 @@ public sealed class PatchService
             ? File.Exists(path + Core.Pe.LaaPatcher.BackupSuffix) || File.Exists(PatchedSuffix(path))
             : File.Exists(StagedPath(gameDirectory, path));
 
-    public PatchOutcome Restore(string gameDirectory, string path)
+    public async Task<PatchOutcome> RestoreAsync(
+        string gameDirectory,
+        string path,
+        CancellationToken cancellationToken = default)
     {
         if (!settings.Current.ReplaceOriginals)
         {
             string staged = StagedPath(gameDirectory, path);
-            if (File.Exists(staged))
+            if (await Task.Run(() => File.Exists(staged), cancellationToken).ConfigureAwait(false))
             {
-                File.Delete(staged);
+                await Task.Run(() => File.Delete(staged), cancellationToken).ConfigureAwait(false);
                 return new PatchOutcome { Path = path, Changed = true, Message = "Removed the staged copy; the original binary was never modified." };
             }
 
             return new PatchOutcome { Path = path, Changed = false, Message = "No staged copy to remove." };
         }
 
-        PatchOutcome outcome = Core.Pe.LaaPatcher.Restore(path);
-        if (File.Exists(PatchedSuffix(path)))
+        PatchOutcome outcome = await Task.Run(() => Core.Pe.LaaPatcher.Restore(path), cancellationToken).ConfigureAwait(false);
+        if (await Task.Run(() => File.Exists(PatchedSuffix(path)), cancellationToken).ConfigureAwait(false))
         {
-            File.Delete(PatchedSuffix(path));
+            await Task.Run(() => File.Delete(PatchedSuffix(path)), cancellationToken).ConfigureAwait(false);
         }
 
         return outcome;
@@ -328,10 +345,13 @@ public sealed class PatchService
         return script.ToString();
     }
 
-    public string WriteLaunchScript(string gameDirectory)
+    public async Task<string> WriteLaunchScriptAsync(
+        string gameDirectory,
+        CancellationToken cancellationToken = default)
     {
         string path = Path.Combine(gameDirectory, settings.Current.LaunchScriptName);
-        File.WriteAllText(path, BuildLaunchScript(gameDirectory), new UTF8Encoding(false));
+        await File.WriteAllTextAsync(path, BuildLaunchScript(gameDirectory), new UTF8Encoding(false), cancellationToken)
+            .ConfigureAwait(false);
         return path;
     }
 
@@ -367,13 +387,18 @@ public sealed class PatchService
     /// so the UI can enable the install button only when a first install, a variant switch, or an
     /// upgrade is possible.
     /// </summary>
-    public DXVKUpdateState CheckDXVKUpdate(string gameDirectory, DXVKVariant? variant = null) =>
-        dxvk.CheckUpdate(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant);
+    public Task<DXVKUpdateState> CheckDXVKUpdateAsync(
+        string gameDirectory,
+        DXVKVariant? variant = null,
+        CancellationToken cancellationToken = default) =>
+        dxvk.CheckUpdateAsync(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant, cancellationToken);
 
-    public DXVKResult InstallDXVK(string gameDirectory, DXVKVariant? variant = null, IProgress<PatchProgress>? progress = null)
-    {
-        return dxvk.Install(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant, progress);
-    }
+    public Task<DXVKResult> InstallDXVKAsync(
+        string gameDirectory,
+        DXVKVariant? variant = null,
+        IProgress<PatchProgress>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        dxvk.InstallAsync(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), variant, progress, cancellationToken);
 
     public DXVKResult RemoveDXVK(string gameDirectory) =>
         DXVKInstaller.Remove(DXVKDirectory(gameDirectory, settings.Current.ReplaceOriginals), LogDXVK);

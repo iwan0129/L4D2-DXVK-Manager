@@ -8,7 +8,7 @@ namespace DXVKManager.Desktop.Tests;
 public class GameTreeMirrorTests
 {
     [TestMethod]
-    public void BuildReportsProgressForEachMirroredFile()
+    public async Task BuildAsyncReportsProgressForEachMirroredFile()
     {
         string source = CreateTree(("a.dll", "a"), ("sub/b.dll", "b"));
         string destination = Path.Combine(Path.GetTempPath(), "laa-mirror-" + Guid.NewGuid().ToString("N"));
@@ -16,7 +16,7 @@ public class GameTreeMirrorTests
 
         try
         {
-            GameTreeMirror.Build(source, destination, [".laapatched"], new CollectingProgress(reports));
+            await GameTreeMirror.BuildAsync(source, destination, [".laapatched"], new CollectingProgress(reports));
 
             PatchProgress snapshot = reports[^1];
             Assert.AreEqual(3, reports.Count, "one report before the mirror plus one per mirrored file");
@@ -36,14 +36,14 @@ public class GameTreeMirrorTests
     }
 
     [TestMethod]
-    public void BuildSkipsTheStagingFolder()
+    public async Task BuildAsyncSkipsTheStagingFolder()
     {
         string source = CreateTree(("a.dll", "a"), (".laapatched/stale.dll", "stale"));
         string destination = Path.Combine(Path.GetTempPath(), "laa-mirror-" + Guid.NewGuid().ToString("N"));
 
         try
         {
-            GameTreeMirror.Build(source, destination, [".laapatched"]);
+            await GameTreeMirror.BuildAsync(source, destination, [".laapatched"]);
 
             Assert.IsTrue(File.Exists(Path.Combine(destination, "a.dll")));
             Assert.IsFalse(Directory.Exists(Path.Combine(destination, ".laapatched")));
@@ -55,6 +55,41 @@ public class GameTreeMirrorTests
             {
                 Directory.Delete(destination, recursive: true);
             }
+        }
+    }
+
+    [TestMethod]
+    public async Task BuildAsyncStopsOnCancellation()
+    {
+        string source = CreateTree(("a.dll", "a"), ("sub/b.dll", "b"));
+        string destination = Path.Combine(Path.GetTempPath(), "laa-mirror-" + Guid.NewGuid().ToString("N"));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        try
+        {
+            try
+            {
+                await GameTreeMirror.BuildAsync(source, destination, [".laapatched"], cancellationToken: cancelled.Token);
+                Assert.Fail("a cancelled token should abort the mirror");
+            }
+            catch (OperationCanceledException)
+            {
+                // expected
+            }
+        }
+        finally
+        {
+            Directory.Delete(source, recursive: true);
+            DeleteIfPresent(destination);
+        }
+    }
+
+    private static void DeleteIfPresent(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive: true);
         }
     }
 

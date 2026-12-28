@@ -229,7 +229,7 @@ Key design decisions:
   testable without WPF.
 - **Staging over in-place patching.** The default mode leaves the game folder's
   real binaries untouched; the patched images live in `.laapatched`.
-- **Hard links, not copies.** `GameTreeMirror.Build` recreates the staging tree
+- **Hard links, not copies.** `GameTreeMirror.BuildAsync` recreates the staging tree
   as hard links, so rebuilds are cheap and the game's multi-GB content is not
   duplicated.
 - **Launch script for Steam verify.** Because "verify integrity" restores the

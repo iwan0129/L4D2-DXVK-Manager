@@ -13,13 +13,13 @@ namespace DXVKManager.Desktop.Tests;
 public class DXVKInstallerTests
 {
     [TestMethod]
-    public void InstallExtractsTheX32WrapperAndWritesTheConfiguration()
+    public async Task InstallExtractsTheX32WrapperAndWritesTheConfiguration()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller(("x64/d3d9.dll", "x64"), ("x32/d3d9.dll", "x32-payload"), ("dxvk.conf", "shipped"));
         try
         {
-            DXVKResult result = installer.Install(game);
+            DXVKResult result = await installer.InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("x32-payload", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -36,13 +36,13 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallOverwritesAnExistingWrapper()
+    public async Task InstallOverwritesAnExistingWrapper()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DXVKInstaller.DllPath(game), "old");
         try
         {
-            DXVKResult result = CreateInstaller(("x32/d3d9.dll", "new")).Install(game);
+            DXVKResult result = await CreateInstaller(("x32/d3d9.dll", "new")).InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("new", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -54,12 +54,12 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallFailsWhenTheArchiveHasNoX32Member()
+    public async Task InstallFailsWhenTheArchiveHasNoX32Member()
     {
         string game = CreateGameDirectory();
         try
         {
-            DXVKResult result = CreateInstaller(("x64/d3d9.dll", "x64")).Install(game);
+            DXVKResult result = await CreateInstaller(("x64/d3d9.dll", "x64")).InstallAsync(game);
 
             Assert.IsFalse(result.Success);
             Assert.IsFalse(File.Exists(DXVKInstaller.DllPath(game)));
@@ -71,22 +71,22 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallFailsWhenTheGameFolderIsMissing()
+    public async Task InstallFailsWhenTheGameFolderIsMissing()
     {
         string missing = Path.Combine(Path.GetTempPath(), "laa-dxvk-missing-" + Guid.NewGuid().ToString("N"));
-        DXVKResult result = CreateInstaller().Install(missing);
+        DXVKResult result = await CreateInstaller().InstallAsync(missing);
 
         Assert.IsFalse(result.Success);
         Assert.AreEqual("Game folder not found: " + missing, result.Message);
     }
 
     [TestMethod]
-    public void CheckUpdateReportsAnUpdateWhenNothingIsInstalled()
+    public async Task CheckUpdateReportsAnUpdateWhenNothingIsInstalled()
     {
         string game = CreateGameDirectory();
         try
         {
-            DXVKUpdateState state = CreateInstaller("""{"tag_name":"v2.0.0","assets":[]}""").CheckUpdate(game);
+            DXVKUpdateState state = await CreateInstaller("""{"tag_name":"v2.0.0","assets":[]}""").CheckUpdateAsync(game);
 
             Assert.IsFalse(state.Installed);
             Assert.IsTrue(state.UpdateAvailable);
@@ -99,13 +99,13 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CheckUpdateReportsAnUpdateWhenTheReleaseIsNewer()
+    public async Task CheckUpdateReportsAnUpdateWhenTheReleaseIsNewer()
     {
         string game = CreateGameDirectory();
         try
         {
-            CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload")).Install(game);
-            DXVKUpdateState state = CreateInstaller("""{"tag_name":"v1.10.3","assets":[]}""").CheckUpdate(game);
+            await CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload")).InstallAsync(game);
+            DXVKUpdateState state = await CreateInstaller("""{"tag_name":"v1.10.3","assets":[]}""").CheckUpdateAsync(game);
 
             Assert.IsTrue(state.Installed);
             Assert.AreEqual("1.10.2", state.InstalledVersion);
@@ -119,14 +119,14 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CheckUpdateReportsNoUpdateWhenTheInstalledVersionIsCurrent()
+    public async Task CheckUpdateReportsNoUpdateWhenTheInstalledVersionIsCurrent()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload"));
         try
         {
-            installer.Install(game);
-            DXVKUpdateState state = installer.CheckUpdate(game);
+            await installer.InstallAsync(game);
+            DXVKUpdateState state = await installer.CheckUpdateAsync(game);
 
             Assert.IsFalse(state.UpdateAvailable);
             StringAssert.Contains(state.Message, "newest available");
@@ -138,15 +138,15 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CheckUpdateNeverOffersADowngrade()
+    public async Task CheckUpdateNeverOffersADowngrade()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.9.0","assets":[]}""", ("x32/d3d9.dll", "payload"));
         try
         {
-            installer.Install(game);
+            await installer.InstallAsync(game);
             File.WriteAllText(DXVKInstaller.VersionPath(game), "2.4.0");
-            DXVKUpdateState state = installer.CheckUpdate(game);
+            DXVKUpdateState state = await installer.CheckUpdateAsync(game);
 
             Assert.IsTrue(state.Installed);
             Assert.IsFalse(state.UpdateAvailable);
@@ -159,15 +159,15 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CheckUpdateTreatsAnUnreadableMarkerAsTheOldestVersion()
+    public async Task CheckUpdateTreatsAnUnreadableMarkerAsTheOldestVersion()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload"));
         try
         {
-            installer.Install(game);
+            await installer.InstallAsync(game);
             File.WriteAllText(DXVKInstaller.VersionPath(game), "hand-rolled");
-            DXVKUpdateState state = installer.CheckUpdate(game);
+            DXVKUpdateState state = await installer.CheckUpdateAsync(game);
 
             Assert.IsTrue(state.UpdateAvailable);
         }
@@ -178,24 +178,24 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CheckUpdateReportsNoUpdateWhenTheFolderIsMissing()
+    public async Task CheckUpdateReportsNoUpdateWhenTheFolderIsMissing()
     {
         string missing = Path.Combine(Path.GetTempPath(), "laa-dxvk-missing-" + Guid.NewGuid().ToString("N"));
 
-        DXVKUpdateState state = CreateInstaller().CheckUpdate(missing);
+        DXVKUpdateState state = await CreateInstaller().CheckUpdateAsync(missing);
 
         Assert.IsFalse(state.UpdateAvailable);
         Assert.IsNull(state.LatestVersion);
     }
 
     [TestMethod]
-    public void RemoveDeletesTheWrapperAndTheConfiguration()
+    public async Task RemoveDeletesTheWrapperAndTheConfiguration()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller(("x32/d3d9.dll", "x32-payload"));
         try
         {
-            installer.Install(game);
+            await installer.InstallAsync(game);
             DXVKResult result = DXVKInstaller.Remove(game);
 
             Assert.IsTrue(result.Success, result.Message);
@@ -287,14 +287,14 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallFindsTheWrapperBeneathTheReleaseFolderPrefix()
+    public async Task InstallFindsTheWrapperBeneathTheReleaseFolderPrefix()
     {
         // The published dxvk-<version>.tar.gz prefixes every entry with the release folder.
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller(("dxvk-3.2.1/x32/d3d9.dll", "prefixed-payload"));
         try
         {
-            DXVKResult result = installer.Install(game);
+            DXVKResult result = await installer.InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("prefixed-payload", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -306,7 +306,7 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CopyWithProgressReportsBytesAfterEveryChunk()
+    public async Task CopyWithProgressReportsBytesAfterEveryChunk()
     {
         byte[] payload = new byte[DXVKInstaller.ChunkSize * 3 + 17];
         new Random(7).NextBytes(payload);
@@ -315,7 +315,7 @@ public class DXVKInstallerTests
         using var body = new MemoryStream(payload);
         using var destination = new MemoryStream();
 
-        long copied = DXVKInstaller.CopyWithProgress(body, destination, payload.Length, collector);
+        long copied = await DXVKInstaller.CopyWithProgressAsync(body, destination, payload.Length, collector);
 
         Assert.AreEqual(payload.Length, copied);
         Assert.AreEqual(payload.Length, destination.Length);
@@ -331,16 +331,35 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void CopyWithProgressFailsWhenTheSourceStalls()
+    public async Task CopyWithProgressAsyncCopiesEveryByteAndReportsProgress()
     {
-        var collector = new CollectingProgress([]);
+        byte[] payload = new byte[DXVKInstaller.ChunkSize * 3 + 17];
+        new Random(7).NextBytes(payload);
+        var reports = new List<PatchProgress>();
+        using var body = new MemoryStream(payload);
+        using var destination = new MemoryStream();
+
+        long copied = await DXVKInstaller.CopyWithProgressAsync(
+            body, destination, payload.Length, new CollectingProgress(reports));
+
+        Assert.AreEqual(payload.Length, copied);
+        Assert.AreEqual(payload.Length, destination.Length);
+        CollectionAssert.AreEqual(payload, destination.ToArray());
+        Assert.AreEqual(4, reports.Count, "one report per chunk plus the final one");
+        Assert.AreEqual(payload.Length, reports[^1].Completed);
+    }
+
+    [TestMethod]
+    public async Task CopyWithProgressAsyncFailsWhenTheSourceStalls()
+    {
         using var body = new StallStream();
         using var destination = new MemoryStream();
 
         IOException? failure = null;
         try
         {
-            DXVKInstaller.CopyWithProgress(body, destination, 1024, collector, TimeSpan.FromMilliseconds(50));
+            await DXVKInstaller.CopyWithProgressAsync(
+                body, destination, 1024, new CollectingProgress([]), TimeSpan.FromMilliseconds(50));
         }
         catch (IOException exception)
         {
@@ -352,7 +371,114 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallUsesTheNewestReleaseWhenTheApiIsReachable()
+    public async Task CopyWithProgressAsyncStopsOnCancellation()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        using var body = new MemoryStream(new byte[DXVKInstaller.ChunkSize * 4]);
+        using var destination = new MemoryStream();
+
+        try
+        {
+            await DXVKInstaller.CopyWithProgressAsync(
+                body, destination, body.Length, new CollectingProgress([]), cancellationToken: cancelled.Token);
+            Assert.Fail("a cancelled token should abort the copy");
+        }
+        catch (OperationCanceledException)
+        {
+            // expected
+        }
+    }
+
+    [TestMethod]
+    public async Task InstallAsyncWritesTheDllConfAndVersion()
+    {
+        string game = CreateGameDirectory();
+        DXVKInstaller installer = CreateInstaller("""{"tag_name":"v1.10.2","assets":[]}""", ("x32/d3d9.dll", "payload"));
+
+        try
+        {
+            DXVKResult result = await installer.InstallAsync(game);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("payload", File.ReadAllText(DXVKInstaller.DllPath(game)));
+            Assert.AreEqual(DXVKInstaller.ConfText(null), File.ReadAllText(DXVKInstaller.ConfPath(game)));
+            Assert.AreEqual("1.10.2", File.ReadAllText(DXVKInstaller.VersionPath(game)).Trim());
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task CheckUpdateAsyncReportsTheLatestRelease()
+    {
+        string game = CreateGameDirectory();
+        DXVKInstaller installer = CreateInstaller("""{"tag_name":"v2.0.0","assets":[]}""");
+
+        try
+        {
+            DXVKUpdateState state = await installer.CheckUpdateAsync(game);
+
+            Assert.IsTrue(state.UpdateAvailable);
+            Assert.AreEqual("2.0.0", state.LatestVersion);
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task InstallAsyncStopsOnCancellation()
+    {
+        string game = CreateGameDirectory();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        DXVKInstaller installer = CreateInstaller(("x32/d3d9.dll", "payload"));
+
+        try
+        {
+            try
+            {
+                await installer.InstallAsync(game, cancellationToken: cancelled.Token);
+                Assert.Fail("a cancelled token should abort the install");
+            }
+            catch (OperationCanceledException)
+            {
+                // expected
+            }
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task CopyWithProgressFailsWhenTheSourceStalls()
+    {
+        var collector = new CollectingProgress([]);
+        using var body = new StallStream();
+        using var destination = new MemoryStream();
+
+        IOException? failure = null;
+        try
+        {
+            await DXVKInstaller.CopyWithProgressAsync(body, destination, 1024, collector, TimeSpan.FromMilliseconds(50));
+        }
+        catch (IOException exception)
+        {
+            failure = exception;
+        }
+
+        Assert.IsNotNull(failure, "a stalled source should fail the copy");
+        StringAssert.Contains(failure.Message, "stalled");
+    }
+
+    [TestMethod]
+    public async Task InstallUsesTheNewestReleaseWhenTheApiIsReachable()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller(
@@ -360,7 +486,7 @@ public class DXVKInstallerTests
             ("dxvk-9.9.0/x32/d3d9.dll", "newest"));
         try
         {
-            DXVKResult result = installer.Install(game);
+            DXVKResult result = await installer.InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("newest", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -375,7 +501,7 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallFallsBackToThePinnedVersionWhenTheApiFails()
+    public async Task InstallFallsBackToThePinnedVersionWhenTheApiFails()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = new(
@@ -384,7 +510,7 @@ public class DXVKInstallerTests
             releases: new DXVKReleaseResolver(() => throw new HttpRequestException("offline")));
         try
         {
-            DXVKResult result = installer.Install(game);
+            DXVKResult result = await installer.InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("pinned", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -398,7 +524,7 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallNeverDowngradesAnExistingInstall()
+    public async Task InstallNeverDowngradesAnExistingInstall()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DXVKInstaller.VersionPath(game), "2.4\n");
@@ -407,7 +533,7 @@ public class DXVKInstallerTests
             ("dxvk-1.10.2/x32/d3d9.dll", "older-than-installed"));
         try
         {
-            DXVKResult result = installer.Install(game);
+            DXVKResult result = await installer.InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             StringAssert.Contains(result.Message, "not newer");
@@ -420,7 +546,7 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallUpgradesAnOlderInstall()
+    public async Task InstallUpgradesAnOlderInstall()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DXVKInstaller.VersionPath(game), "1.10.2\n");
@@ -430,7 +556,7 @@ public class DXVKInstallerTests
             ("dxvk-1.10.3/x32/d3d9.dll", "newer"));
         try
         {
-            DXVKResult result = installer.Install(game);
+            DXVKResult result = await installer.InstallAsync(game);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("newer", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -443,13 +569,13 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void RemoveAlsoDeletesTheVersionMarker()
+    public async Task RemoveAlsoDeletesTheVersionMarker()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = CreateInstaller(("x32/d3d9.dll", "payload"));
         try
         {
-            installer.Install(game);
+            await installer.InstallAsync(game);
             DXVKResult result = DXVKInstaller.Remove(game);
 
             Assert.IsTrue(result.Success, result.Message);
@@ -462,7 +588,7 @@ public class DXVKInstallerTests
     }
 
     [TestMethod]
-    public void InstallLogsEveryStepWhenALogSinkIsSupplied()
+    public async Task InstallLogsEveryStepWhenALogSinkIsSupplied()
     {
         string game = CreateGameDirectory();
         var lines = new List<string>();
@@ -472,7 +598,7 @@ public class DXVKInstallerTests
             log: lines.Add);
         try
         {
-            installer.Install(game);
+            await installer.InstallAsync(game);
 
             StringAssert.Contains(string.Join("\n", lines), "dxvk release lookup: newest upstream is v2.0.0");
             StringAssert.Contains(string.Join("\n", lines), "dxvk install start");

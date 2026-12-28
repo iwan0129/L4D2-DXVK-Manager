@@ -112,7 +112,7 @@ public class DXVKVariantTests
     }
 
     [TestMethod]
-    public void InstallingGplAsyncRecordsTheVariantBesideTheVersion()
+    public async Task InstallingGplAsyncRecordsTheVariantBesideTheVersion()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = new(
@@ -120,7 +120,7 @@ public class DXVKVariantTests
             releases: new DXVKReleaseResolver(() => GplAsyncRelease));
         try
         {
-            DXVKResult result = installer.Install(game, DXVKVariant.GplAsync);
+            DXVKResult result = await installer.InstallAsync(game, DXVKVariant.GplAsync);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("gplasync", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -139,7 +139,7 @@ public class DXVKVariantTests
     }
 
     [TestMethod]
-    public void UpstreamInstallsKeepTheirSingleLineMarker()
+    public async Task UpstreamInstallsKeepTheirSingleLineMarker()
     {
         string game = CreateGameDirectory();
         DXVKInstaller installer = new(
@@ -147,7 +147,7 @@ public class DXVKVariantTests
             releases: new DXVKReleaseResolver(() => """{"tag_name":"v3.2.1","assets":[]}"""));
         try
         {
-            installer.Install(game);
+            await installer.InstallAsync(game);
 
             Assert.AreEqual("3.2.1\n", File.ReadAllText(DXVKInstaller.VersionPath(game)));
             Assert.AreEqual("upstream", DXVKInstaller.Inspect(game).InstalledVariant);
@@ -159,7 +159,7 @@ public class DXVKVariantTests
     }
 
     [TestMethod]
-    public void SwitchingToGplAsyncIsNotBlockedByALowerVersion()
+    public async Task SwitchingToGplAsyncIsNotBlockedByALowerVersion()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DXVKInstaller.VersionPath(game), "3.2.1\n");
@@ -169,7 +169,7 @@ public class DXVKVariantTests
             releases: new DXVKReleaseResolver(() => GplAsyncRelease));
         try
         {
-            DXVKResult result = installer.Install(game, DXVKVariant.GplAsync);
+            DXVKResult result = await installer.InstallAsync(game, DXVKVariant.GplAsync);
 
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("gplasync", File.ReadAllText(DXVKInstaller.DllPath(game)));
@@ -182,14 +182,14 @@ public class DXVKVariantTests
     }
 
     [TestMethod]
-    public void CheckUpdateReportsAVariantSwitchRatherThanAnUpgrade()
+    public async Task CheckUpdateReportsAVariantSwitchRatherThanAnUpgrade()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DXVKInstaller.DllPath(game), "upstream");
         File.WriteAllText(DXVKInstaller.VersionPath(game), "3.2.1\nupstream\n");
         DXVKInstaller installer = new(releases: new DXVKReleaseResolver(() => GplAsyncRelease));
 
-        DXVKUpdateState state = installer.CheckUpdate(game, DXVKVariant.GplAsync);
+        DXVKUpdateState state = await installer.CheckUpdateAsync(game, DXVKVariant.GplAsync);
 
         Assert.IsTrue(state.UpdateAvailable);
         Assert.AreEqual("upstream", state.InstalledVariant);
@@ -197,14 +197,14 @@ public class DXVKVariantTests
     }
 
     [TestMethod]
-    public void CheckUpdateStillBlocksADowngradeWithinTheSameVariant()
+    public async Task CheckUpdateStillBlocksADowngradeWithinTheSameVariant()
     {
         string game = CreateGameDirectory();
         File.WriteAllText(DXVKInstaller.DllPath(game), "upstream");
         File.WriteAllText(DXVKInstaller.VersionPath(game), "9.9.0\n");
         DXVKInstaller installer = new(releases: new DXVKReleaseResolver(() => """{"tag_name":"v1.0.0","assets":[]}"""));
 
-        DXVKUpdateState state = installer.CheckUpdate(game);
+        DXVKUpdateState state = await installer.CheckUpdateAsync(game);
 
         Assert.IsFalse(state.UpdateAvailable);
         StringAssert.Contains(state.Message, "newest available");

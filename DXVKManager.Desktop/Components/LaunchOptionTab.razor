@@ -32,12 +32,12 @@
 @code {
     private string? gameDirectory => Patches.ResolveGameDirectory();
 
-    private void WriteScript()
+    private async Task WriteScript()
     {
         string? directory = gameDirectory;
         if (directory is not null)
         {
-            Patches.WriteLaunchScript(directory);
+            await Patches.WriteLaunchScriptAsync(directory);
         }
     }
 }

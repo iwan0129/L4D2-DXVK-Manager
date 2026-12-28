@@ -13,17 +13,23 @@ public sealed class DXVKReleaseResolver
     private static readonly HttpClient Http = CreateHttp();
 
     private readonly Func<string>? jsonFactory;
+    private readonly Func<CancellationToken, Task<string>>? jsonFactoryAsync;
     private readonly Action<string>? log;
     private readonly DXVKVariant variant;
 
-    public DXVKReleaseResolver(Func<string>? jsonFactory = null, Action<string>? log = null, DXVKVariant? variant = null)
+    public DXVKReleaseResolver(
+        Func<string>? jsonFactory = null,
+        Action<string>? log = null,
+        DXVKVariant? variant = null,
+        Func<CancellationToken, Task<string>>? jsonFactoryAsync = null)
     {
         this.jsonFactory = jsonFactory;
+        this.jsonFactoryAsync = jsonFactoryAsync;
         this.log = log;
         this.variant = variant ?? DXVKVariant.Upstream;
     }
 
-    /// <summary>The variant this resolver defaults to when none is passed to <see cref="TryLatest"/>.</summary>
+    /// <summary>The variant this resolver defaults to when none is passed to <see cref="TryLatestAsync"/>.</summary>
     public DXVKVariant Variant => variant;
 
     private static HttpClient CreateHttp()
@@ -36,15 +42,18 @@ public sealed class DXVKReleaseResolver
 
     /// <summary>
     /// Fetches the newest release for <paramref name="variant"/>, defaulting to the resolver's own.
-    /// Returns <c>null</c> when the request fails or the payload carries no usable tag or asset, so
-    /// the caller can fall back to the pinned version.
+    /// The HTTP call is awaited rather than blocked on. Returns <c>null</c> when the request fails
+    /// or the payload carries no usable tag or asset, so the caller can fall back to the pinned
+    /// version.
     /// </summary>
-    public DXVKReleaseInfo? TryLatest(DXVKVariant? variant = null)
+    public async Task<DXVKReleaseInfo?> TryLatestAsync(
+        DXVKVariant? variant = null,
+        CancellationToken cancellationToken = default)
     {
         DXVKVariant selected = variant ?? this.variant;
         try
         {
-            string json = jsonFactory is not null ? jsonFactory() : Get(selected.LatestReleaseUrl);
+            string json = await ReadJson(selected, cancellationToken).ConfigureAwait(false);
             DXVKReleaseInfo? release = Parse(json, selected);
             if (release is null)
             {
@@ -56,6 +65,11 @@ public sealed class DXVKReleaseResolver
             }
 
             return release;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Caller cancellation is not a lookup failure, so it must not be reported as one.
+            throw;
         }
         catch (Exception exception) when (
             exception is HttpRequestException or TaskCanceledException or OperationCanceledException
@@ -77,7 +91,24 @@ public sealed class DXVKReleaseResolver
     internal static string VersionFromTag(string? tag, DXVKVariant? variant = null) =>
         (variant ?? DXVKVariant.Upstream).VersionFromTag(tag);
 
-    private static string Get(string url) => Http.GetStringAsync(url).GetAwaiter().GetResult();
+    /// <summary>
+    /// Reads the releases payload, preferring the injected asynchronous factory, then the synchronous
+    /// one (off the calling thread), then the network.
+    /// </summary>
+    private async Task<string> ReadJson(DXVKVariant selected, CancellationToken cancellationToken)
+    {
+        if (jsonFactoryAsync is not null)
+        {
+            return await jsonFactoryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (jsonFactory is not null)
+        {
+            return await Task.Run(jsonFactory, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Http.GetStringAsync(selected.LatestReleaseUrl, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>A resolved DXVK release: the version to install and the archive to download.</summary>
